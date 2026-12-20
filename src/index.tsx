@@ -6,6 +6,7 @@ import { Elysia } from "elysia";
 
 import { configApi } from "./api/config";
 import { convertApi } from "./api/convert";
+import { downloadApi } from "./api/download";
 import { jobsApi } from "./api/jobs";
 import { CONVERT_OUTPUT_DIR, DOWNLOAD_OUTPUT_DIR, WORK_DIR } from "./helpers/env";
 import "./helpers/printVersions";
@@ -33,6 +34,7 @@ const app = new Elysia({
   .use(root)
   .use(configApi)
   .use(convertApi)
+  .use(downloadApi)
   .use(jobsApi)
   .use(healthcheck)
   .onError(({ error, code, request }) => {

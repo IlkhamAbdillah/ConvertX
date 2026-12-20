@@ -21,3 +21,6 @@ export const MAX_CONVERT_PROCESS =
  */
 export const CONVERT_OUTPUT_LABEL = process.env.CONVERT_OUTPUT_LABEL || CONVERT_OUTPUT_DIR;
 export const DOWNLOAD_OUTPUT_LABEL = process.env.DOWNLOAD_OUTPUT_LABEL || DOWNLOAD_OUTPUT_DIR;
+
+/** The yt-dlp executable. In Docker it is a self-updating standalone binary. */
+export const YTDLP_PATH = process.env.YTDLP_PATH || "yt-dlp";

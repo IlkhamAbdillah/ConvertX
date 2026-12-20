@@ -31,7 +31,11 @@ export type Job = {
   /** Folder the outputs are written to. */
   outputDir: string;
   files: JobFile[];
-  /** 0-100 while a download runs. */
+  /** Title of what is being downloaded, once known. */
+  title?: string;
+  /** What a running download is doing: fetching data, or converting/merging it afterwards. */
+  stage?: "downloading" | "processing";
+  /** 0-100 for the stream that is being fetched (a video download fetches video, then audio). */
   progress?: number;
   /** Job-level error, when the job failed before or outside its files. */
   error?: string;
