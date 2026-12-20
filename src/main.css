@@ -5,6 +5,7 @@
 
 @theme {
   --color-contrast: var(--contrast);
+  --color-neutral-950: var(--neutral-950);
   --color-neutral-900: var(--neutral-900);
   --color-neutral-800: var(--neutral-800);
   --color-neutral-700: var(--neutral-700);

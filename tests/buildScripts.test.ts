@@ -11,7 +11,7 @@ const pageScripts = readdirSync(pagesDir)
   .flatMap((file) =>
     Array.from(
       readFileSync(new URL(file, pagesDir), "utf8").matchAll(
-        /<script src=\{?[`"][^`"]*?(\w+)\.js[`"]/g,
+        /<script src=\{?[`"][^`"]*?(\w+)\.js(?:\?[^`"]*)?[`"]/g,
       ),
       (match) => match[1]!,
     ),
