@@ -1,65 +1,38 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { Cookie } from "elysia";
-
-import { properties as libreofficeProperties } from "../../src/converters/libreoffice";
-import { captureConsole } from "./helpers/converters";
-
-if (!process.env.CONVERTX_TEST_ROOT) {
-  // Without tests/preload.ts the db module would open ./data/mydb.sqlite and these tests
-  // would write their rows into it.
-  throw new Error("Converter tests must run via `bun test` so that tests/preload.ts is loaded.");
-}
-
-// dynamic imports ensure that the guard above runs before the db module is loaded
-const { default: db } = await import("../../src/db/db");
-const {
+import {
   chunks,
+  findOutputFiles,
   getAllInputs,
   getAllTargets,
   getPossibleTargets,
   handleConvert,
   mainConverter,
+  outputFileName,
   parseFileName,
-} = await import("../../src/converters/main");
+} from "../../src/converters/main";
+import { properties as libreofficeProperties } from "../../src/converters/libreoffice";
+import { captureConsole } from "./helpers/converters";
 
 const testRoot = mkdtempSync(join(tmpdir(), "convertx-main-test-"));
-
-// Every row written by these tests uses this prefix, so cleanup never touches other rows.
-const JOB_PREFIX = "main-test-";
-
-type FileRow = { file_name: string; output_file_name: string; status: string };
-
-function jobCookie(name?: string): Cookie<string | undefined> {
-  return { value: name === undefined ? undefined : `${JOB_PREFIX}${name}` } as Cookie<
-    string | undefined
-  >;
-}
-
-function rowsFor(name: string, orderBy: "id" | "file_name" = "id"): FileRow[] {
-  return db
-    .query(
-      `SELECT file_name, output_file_name, status FROM file_names WHERE job_id = ? ORDER BY ${orderBy}`,
-    )
-    .all(`${JOB_PREFIX}${name}`) as FileRow[];
-}
 
 const vcard = (fullName: string) => `BEGIN:VCARD\nFN:${fullName}\nEND:VCARD\n`;
 
 let caseCounter = 0;
 let uploadsDir: string;
 let outputDir: string;
+let workDir: string;
 let output: ReturnType<typeof captureConsole>;
 
 beforeEach(() => {
-  // handleConvert concatenates dir and file name, so both need a trailing slash
   const caseDir = join(testRoot, `case-${caseCounter++}`);
   uploadsDir = `${join(caseDir, "uploads")}/`;
   outputDir = `${join(caseDir, "output")}/`;
+  workDir = join(caseDir, "work");
   mkdirSync(uploadsDir, { recursive: true });
   mkdirSync(outputDir, { recursive: true });
   output = captureConsole();
@@ -67,7 +40,6 @@ beforeEach(() => {
 
 afterEach(() => {
   output.restore();
-  db.query("DELETE FROM file_names WHERE job_id LIKE ?").run(`${JOB_PREFIX}%`);
 });
 
 // removes the temp directory with the uploads and outputs after all tests finish
@@ -324,164 +296,180 @@ describe("mainConverter", () => {
   });
 });
 
-describe("handleConvert", () => {
-  test("converts every file and records one row per file", async () => {
-    const files = ["a.vcf", "b.vcf", "c.vcf"];
-    for (const fileName of files) {
-      await writeFile(`${uploadsDir}${fileName}`, vcard(`Contact ${fileName}`));
-    }
-
-    await handleConvert(files, uploadsDir, outputDir, "csv", "vcf", jobCookie("rows"));
-
-    expect(rowsFor("rows", "file_name")).toEqual([
-      { file_name: "a.vcf", output_file_name: "a.csv", status: "Done" },
-      { file_name: "b.vcf", output_file_name: "b.csv", status: "Done" },
-      { file_name: "c.vcf", output_file_name: "c.csv", status: "Done" },
-    ]);
-    for (const fileName of files) {
-      const csv = await readFile(`${outputDir}${fileName.replace(".vcf", ".csv")}`, "utf-8");
-      expect(csv).toBe(`Full Name\n"Contact ${fileName}"`);
-    }
-  });
-
-  test("converts but does not record rows when the job id cookie has no value", async () => {
-    // without a job id there is no job_id to look for, so look for the file name instead
-    const fileName = `${JOB_PREFIX}no-job.vcf`;
-    await writeFile(`${uploadsDir}${fileName}`, vcard("No Job"));
-
-    await handleConvert([fileName], uploadsDir, outputDir, "csv", "vcf", jobCookie());
-
-    expect(db.query("SELECT * FROM file_names WHERE file_name = ?").all(fileName)).toEqual([]);
-    expect(await readFile(`${outputDir}${JOB_PREFIX}no-job.csv`, "utf-8")).toContain("No Job");
-  });
-
-  test("replaces only the last occurrence of the extension", async () => {
-    await writeFile(`${uploadsDir}vcf.backup.vcf`, vcard("Backup"));
-
-    await handleConvert(["vcf.backup.vcf"], uploadsDir, outputDir, "csv", "vcf", jobCookie("ext"));
-
-    expect(rowsFor("ext")).toEqual([
-      { file_name: "vcf.backup.vcf", output_file_name: "vcf.backup.csv", status: "Done" },
-    ]);
-    expect(await readFile(`${outputDir}vcf.backup.csv`, "utf-8")).toContain("Backup");
-  });
-
-  test("strips a compound extension from the output name", async () => {
-    await writeFile(`${uploadsDir}scan.nii.gz`, "not really a nifti file");
-
-    // converter "none" is not registered, but the output name is still derived and recorded
-    await handleConvert(["scan.nii.gz"], uploadsDir, outputDir, "png", "none", jobCookie("nii"));
-
-    expect(rowsFor("nii")).toEqual([
-      {
-        file_name: "scan.nii.gz",
-        output_file_name: "scan.png",
-        status: "File type not supported",
-      },
-    ]);
-  });
-
-  test("keeps the base name of files with an upper-case extension", async () => {
-    await writeFile(`${uploadsDir}CONTACT.VCF`, vcard("Upper"));
-
-    await handleConvert(["CONTACT.VCF"], uploadsDir, outputDir, "csv", "vcf", jobCookie("upper"));
-
-    expect(rowsFor("upper")).toEqual([
-      { file_name: "CONTACT.VCF", output_file_name: "CONTACT.csv", status: "Done" },
-    ]);
-  });
-
-  test("handles files without extension by appending output extension", async () => {
-    await writeFile(`${uploadsDir}noextfile`, vcard("No Ext"));
-
-    await handleConvert(["noextfile"], uploadsDir, outputDir, "csv", "vcf", jobCookie("noext"));
-
-    expect(rowsFor("noext")).toEqual([
-      { file_name: "noextfile", output_file_name: "noextfile.csv", status: "Done" },
-    ]);
-    expect(await readFile(`${outputDir}noextfile.csv`, "utf-8")).toContain("No Ext");
-  });
-
-  test("treats a dotfile as extensionless and appends the output extension", async () => {
-    await writeFile(`${uploadsDir}.bashrc`, "alias ll='ls -la'");
-
-    // no converter is registered for "bashrc" or "", but the output name is still derived
-    await handleConvert([".bashrc"], uploadsDir, outputDir, "csv", "none", jobCookie("dot"));
-
-    expect(rowsFor("dot")).toEqual([
-      {
-        file_name: ".bashrc",
-        output_file_name: ".bashrc.csv",
-        status: "File type not supported",
-      },
-    ]);
-  });
-
-  test("resolves and records the status when no converter supports the conversion", async () => {
-    await writeFile(`${uploadsDir}dummy.xyz123`, "dummy content");
-
-    await expect(
-      handleConvert(["dummy.xyz123"], uploadsDir, outputDir, "pdf", "xyz123", jobCookie("none")),
-    ).resolves.toBeUndefined();
-
-    expect(rowsFor("none")).toEqual([
-      {
-        file_name: "dummy.xyz123",
-        output_file_name: "dummy.pdf",
-        status: "File type not supported",
-      },
-    ]);
-  });
-
-  test("rejects when the output directory is missing, so the caller can log it", async () => {
-    await writeFile(`${uploadsDir}contact.vcf`, vcard("Lost"));
-    const missingDir = `${join(testRoot, "does-not-exist")}/`;
-
-    await expect(
-      handleConvert(["contact.vcf"], uploadsDir, missingDir, "csv", "vcf", jobCookie("lost")),
-    ).rejects.toThrow(/ENOENT/);
-    expect(rowsFor("lost")).toEqual([]);
-  });
-
+describe("outputFileName", () => {
   test.each([
-    ["jpeg", "photo.jpg"],
-    ["markdown_strict", "photo.md"],
-    ["glb2", "photo.glb"],
-    ["stlb", "photo.stl"],
-    ["3cx.wav", "photo.3cx.wav"],
-  ])("names the output for target %s with its canonical extension", async (convertTo, expected) => {
-    // the conversion itself is unsupported, but the output name is still derived and recorded
-    await handleConvert(["photo.JPG"], uploadsDir, outputDir, convertTo, "none", jobCookie("name"));
-
-    expect(rowsFor("name")).toEqual([
-      { file_name: "photo.JPG", output_file_name: expected, status: "File type not supported" },
-    ]);
+    ["contact.vcf", "csv", "contact.csv"],
+    ["vcf.backup.vcf", "csv", "vcf.backup.csv"],
+    ["CONTACT.VCF", "csv", "CONTACT.csv"],
+    ["noextfile", "csv", "noextfile.csv"],
+    [".bashrc", "csv", ".bashrc.csv"],
+    ["scan.nii.gz", "png", "scan.png"],
+    ["photo.JPG", "jpeg", "photo.jpg"],
+    ["photo.JPG", "markdown_strict", "photo.md"],
+    ["photo.JPG", "glb2", "photo.glb"],
+    ["photo.JPG", "stlb", "photo.stl"],
+    ["photo.JPG", "3cx.wav", "photo.3cx.wav"],
+  ])("%s → %s is named %s", (fileName, convertTo, expected) => {
+    expect(outputFileName(fileName, convertTo)).toBe(expected);
   });
+});
 
-  test("records numbered sibling outputs (e.g. one file per page) in numeric order", async () => {
-    // converters such as ImageMagick write doc-1.csv, doc-2.csv, ... instead of doc.csv
-    for (const fileName of [
+describe("findOutputFiles", () => {
+  test("picks the target and its numbered siblings in numeric order", () => {
+    const entries = [
       "doc-1.csv",
       "doc-2.csv",
       "doc-10.csv",
+      "doc.csv",
       // none of these belong to doc.csv
       "doc-.csv",
       "doc-a.csv",
       "doc-1.txt",
       "mydoc-1.csv",
       "other-1.csv",
-    ]) {
-      await writeFile(`${outputDir}${fileName}`, "");
-    }
-    await writeFile(`${uploadsDir}doc.vcf`, vcard("Pages"));
-
-    await handleConvert(["doc.vcf"], uploadsDir, outputDir, "csv", "vcf", jobCookie("pages"));
-
-    expect(rowsFor("pages").map((row) => row.output_file_name)).toEqual([
+      "doc.log",
+    ];
+    expect(findOutputFiles(entries, "/work/file-x/doc.csv")).toEqual([
       "doc-1.csv",
       "doc-2.csv",
       "doc-10.csv",
       "doc.csv",
     ]);
+  });
+
+  test("returns nothing when the converter wrote nothing", () => {
+    expect(findOutputFiles([], "/work/doc.csv")).toEqual([]);
+  });
+});
+
+describe("handleConvert", () => {
+  const writeInputs = async (names: string[]) => {
+    for (const name of names) {
+      await writeFile(`${uploadsDir}${name}`, vcard(`Contact ${name}`));
+    }
+    return names.map((name) => `${uploadsDir}${name}`);
+  };
+
+  test("converts every file into outputDir and reports each one", async () => {
+    const inputPaths = await writeInputs(["a.vcf", "b.vcf", "c.vcf"]);
+    const reported: string[] = [];
+
+    const results = await handleConvert({
+      inputPaths,
+      outputDir,
+      workDir,
+      convertTo: "csv",
+      converterName: "vcf",
+      onFileDone: (r) => reported.push(r.outputs[0] ?? ""),
+    });
+
+    expect(results).toEqual([
+      { input: `${uploadsDir}a.vcf`, outputs: ["a.csv"], status: "Done" },
+      { input: `${uploadsDir}b.vcf`, outputs: ["b.csv"], status: "Done" },
+      { input: `${uploadsDir}c.vcf`, outputs: ["c.csv"], status: "Done" },
+    ]);
+    expect(reported.sort()).toEqual(["a.csv", "b.csv", "c.csv"]);
+    expect(await readFile(`${outputDir}a.csv`, "utf-8")).toBe(`Full Name\n"Contact a.vcf"`);
+  });
+
+  test("auto-discovers the converter when none is given", async () => {
+    const inputPaths = await writeInputs(["auto.vcf"]);
+
+    const [result] = await handleConvert({ inputPaths, outputDir, workDir, convertTo: "csv" });
+
+    expect(result).toEqual({ input: inputPaths[0]!, outputs: ["auto.csv"], status: "Done" });
+  });
+
+  test("never overwrites an existing file in outputDir", async () => {
+    await writeFile(`${outputDir}contact.csv`, "keep me");
+    await writeFile(`${outputDir}contact (1).csv`, "keep me too");
+    const inputPaths = await writeInputs(["contact.vcf"]);
+
+    const [result] = await handleConvert({
+      inputPaths,
+      outputDir,
+      workDir,
+      convertTo: "csv",
+      converterName: "vcf",
+    });
+
+    expect(result?.outputs).toEqual(["contact (2).csv"]);
+    expect(await readFile(`${outputDir}contact.csv`, "utf-8")).toBe("keep me");
+    expect(await readFile(`${outputDir}contact (1).csv`, "utf-8")).toBe("keep me too");
+    expect(await readFile(`${outputDir}contact (2).csv`, "utf-8")).toContain("contact.vcf");
+  });
+
+  test("gives inputs that map to the same output name distinct names", async () => {
+    mkdirSync(`${uploadsDir}other`, { recursive: true });
+    await writeFile(`${uploadsDir}same.vcf`, vcard("First"));
+    await writeFile(`${uploadsDir}other/same.vcf`, vcard("Second"));
+
+    const results = await handleConvert({
+      inputPaths: [`${uploadsDir}same.vcf`, `${uploadsDir}other/same.vcf`],
+      outputDir,
+      workDir,
+      convertTo: "csv",
+      converterName: "vcf",
+    });
+
+    expect(results.flatMap((r) => r.outputs).sort()).toEqual(["same (1).csv", "same.csv"]);
+  });
+
+  test("reports the status and writes nothing when no converter supports it", async () => {
+    await writeFile(`${uploadsDir}dummy.xyz123`, "dummy content");
+
+    const [result] = await handleConvert({
+      inputPaths: [`${uploadsDir}dummy.xyz123`],
+      outputDir,
+      workDir,
+      convertTo: "pdf",
+    });
+
+    expect(result).toEqual({
+      input: `${uploadsDir}dummy.xyz123`,
+      outputs: [],
+      status: "File type not supported",
+    });
+    expect(readdirSync(outputDir)).toEqual([]);
+  });
+
+  test("reports a failed conversion without throwing", async () => {
+    const [result] = await handleConvert({
+      inputPaths: [`${uploadsDir}missing.vcf`],
+      outputDir,
+      workDir,
+      convertTo: "csv",
+      converterName: "vcf",
+    });
+
+    expect(result).toEqual({
+      input: `${uploadsDir}missing.vcf`,
+      outputs: [],
+      status: "Failed, check logs",
+    });
+  });
+
+  test("creates missing output and work folders and leaves no work files behind", async () => {
+    const inputPaths = await writeInputs(["fresh.vcf"]);
+    const freshOutput = join(testRoot, `fresh-out-${caseCounter}`);
+
+    await handleConvert({
+      inputPaths,
+      outputDir: freshOutput,
+      workDir,
+      convertTo: "csv",
+      converterName: "vcf",
+    });
+
+    expect(existsSync(join(freshOutput, "fresh.csv"))).toBe(true);
+    expect(readdirSync(workDir)).toEqual([]);
+  });
+
+  test("keeps the input files", async () => {
+    const inputPaths = await writeInputs(["stay.vcf"]);
+
+    await handleConvert({ inputPaths, outputDir, workDir, convertTo: "csv" });
+
+    expect(existsSync(inputPaths[0]!)).toBe(true);
   });
 });

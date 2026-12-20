@@ -1,15 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { Cookie } from "elysia";
-
-import db from "../db/db";
 import { MAX_CONVERT_PROCESS } from "../helpers/env";
 import {
   normalizeFiletype,
   normalizeOutputFiletype,
   splitFileName,
 } from "../helpers/normalizeFiletype";
+import { moveToUniquePath } from "../helpers/uniquePath";
 import { convert as convertassimp, properties as propertiesassimp } from "./assimp";
 import { convert as convertCalibre, properties as propertiesCalibre } from "./calibre";
 import { convert as convertDasel, properties as propertiesDasel } from "./dasel";
@@ -172,67 +170,107 @@ function chunks<T>(arr: T[], size: number): T[][] {
   );
 }
 
-export async function handleConvert(
-  fileNames: string[],
-  userUploadsDir: string,
-  userOutputDir: string,
-  convertTo: string,
-  converterName: string,
-  jobId: Cookie<string | undefined>,
-) {
-  const query = db.query(
-    "INSERT INTO file_names (job_id, file_name, output_file_name, status) VALUES (?1, ?2, ?3, ?4)",
-  );
+export type FileResult = {
+  /** Path of the input file. */
+  input: string;
+  /** Names of the files written to outputDir (several for multi-page outputs, none on failure). */
+  outputs: string[];
+  /** "Done", "File type not supported", "Failed, check logs" or a converter-specific message. */
+  status: string;
+};
 
-  for (const chunk of chunks(fileNames, MAX_CONVERT_PROCESS)) {
-    const toProcess: Promise<string>[] = [];
-    for (const fileName of chunk) {
-      const filePath = `${userUploadsDir}${fileName}`;
-      const { filetype: fileTypeOrig, stem: fileStem } = parseFileName(fileName);
-      const fileType = normalizeFiletype(fileTypeOrig);
-      const newFileExt = normalizeOutputFiletype(convertTo);
-      const newFileName =
-        fileTypeOrig === "" ? `${fileName}.${newFileExt}` : `${fileStem}.${newFileExt}`;
-      const targetPath = `${userOutputDir}${newFileName}`;
-      toProcess.push(
-        new Promise((resolve, reject) => {
-          mainConverter(filePath, fileType, convertTo, targetPath, {}, converterName)
-            .then((r) => {
-              if (jobId.value) {
-                const dir = path.dirname(targetPath);
-                const parsed = path.parse(targetPath);
-
-                const outputFiles = fs
-                  .readdirSync(dir)
-                  .filter((f) => {
-                    if (f === parsed.base) {
-                      return true;
-                    }
-
-                    return (
-                      f.startsWith(`${parsed.name}-`) &&
-                      f.endsWith(parsed.ext) &&
-                      /^\d+$/.test(f.slice(parsed.name.length + 1, -parsed.ext.length))
-                    );
-                  })
-                  .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-
-                if (outputFiles.length > 0) {
-                  for (const outputFile of outputFiles) {
-                    query.run(jobId.value, fileName, outputFile, r);
-                  }
-                } else {
-                  query.run(jobId.value, fileName, newFileName, r);
-                }
-              }
-              resolve(r);
-            })
-            .catch((c) => reject(c));
-        }),
+/**
+ * Picks the outputs a converter wrote for targetPath: the file itself, plus numbered siblings
+ * such as doc-1.png, doc-2.png that some converters write instead (one per page or frame). Other
+ * files (logs, aux files) are ignored. Sorted in numeric order.
+ */
+export function findOutputFiles(dirEntries: string[], targetPath: string): string[] {
+  const parsed = path.parse(targetPath);
+  return dirEntries
+    .filter((f) => {
+      if (f === parsed.base) {
+        return true;
+      }
+      return (
+        f.startsWith(`${parsed.name}-`) &&
+        f.endsWith(parsed.ext) &&
+        /^\d+$/.test(f.slice(parsed.name.length + 1, f.length - parsed.ext.length))
       );
-    }
-    await Promise.all(toProcess);
+    })
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+/** Output file name for an input: its stem plus the canonical extension of the target. */
+export function outputFileName(fileName: string, convertTo: string): string {
+  const { filetype, stem } = parseFileName(fileName);
+  const ext = normalizeOutputFiletype(convertTo);
+  return filetype === "" ? `${fileName}.${ext}` : `${stem}.${ext}`;
+}
+
+/**
+ * Converts every input file and moves the results into outputDir, never overwriting a file that
+ * is already there (a taken name becomes "name (1).ext"). Each file is converted in its own fresh
+ * folder under workDir, so outputs of different files cannot mix; the folder is removed
+ * afterwards. Runs at most MAX_CONVERT_PROCESS conversions at once (0 = all at once). onFileDone
+ * is called as soon as a file finishes.
+ */
+export async function handleConvert({
+  inputPaths,
+  outputDir,
+  workDir,
+  convertTo,
+  converterName,
+  onFileDone,
+}: {
+  inputPaths: string[];
+  outputDir: string;
+  workDir: string;
+  convertTo: string;
+  converterName?: string;
+  onFileDone?: (result: FileResult) => void;
+}): Promise<FileResult[]> {
+  await fs.promises.mkdir(outputDir, { recursive: true });
+  await fs.promises.mkdir(workDir, { recursive: true });
+
+  const results: FileResult[] = [];
+
+  for (const chunk of chunks(inputPaths, MAX_CONVERT_PROCESS)) {
+    const chunkResults = await Promise.all(
+      chunk.map(async (input) => {
+        const fileName = path.basename(input);
+        const fileType = normalizeFiletype(parseFileName(fileName).filetype);
+        const newFileName = outputFileName(fileName, convertTo);
+
+        const fileWorkDir = await fs.promises.mkdtemp(path.join(workDir, "file-"));
+        try {
+          const targetPath = path.join(fileWorkDir, newFileName);
+          const status = await mainConverter(
+            input,
+            fileType,
+            convertTo,
+            targetPath,
+            {},
+            converterName,
+          );
+
+          const outputs: string[] = [];
+          const produced = findOutputFiles(await fs.promises.readdir(fileWorkDir), targetPath);
+          for (const name of produced) {
+            outputs.push(await moveToUniquePath(path.join(fileWorkDir, name), outputDir, name));
+          }
+
+          const result: FileResult = { input, outputs, status };
+          onFileDone?.(result);
+          return result;
+        } finally {
+          await fs.promises.rm(fileWorkDir, { recursive: true, force: true });
+        }
+      }),
+    );
+    results.push(...chunkResults);
   }
+
+  return results;
 }
 
 async function mainConverter(

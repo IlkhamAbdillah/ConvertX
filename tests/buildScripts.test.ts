@@ -20,7 +20,7 @@ const pageScripts = readdirSync(pagesDir)
 
 describe("client bundles are generated (public/*.js is gitignored)", () => {
   test("finds the scripts that pages load", () => {
-    expect(pageScripts).toEqual(["history", "results", "script"]);
+    expect(pageScripts).toEqual(["app"]);
   });
 
   test("build:client bundles every client script that a page loads", () => {
