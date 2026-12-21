@@ -41,6 +41,13 @@ if [ -d /opt/yt-dlp ] && [ "$(stat -c '%u:%g' /opt/yt-dlp/yt-dlp)" != "$PUID:$PG
   chown -R "$PUID:$PGID" /opt/yt-dlp
 fi
 
+# Fonts mounted from Windows (compose.yaml) are indexed in the background, so LibreOffice finds
+# them (pdfslides embeds them into presentations) without delaying the start. Runs as root: the
+# system font cache in /var/cache/fontconfig is then shared by every user.
+if [ -d /usr/share/fonts/windows ] || [ -d /usr/share/fonts/windows-user ]; then
+  (fc-cache >/dev/null 2>&1 &)
+fi
+
 # The output folders are mounted from the host and are never chowned: they hold the user's own
 # files (e.g. the Windows Downloads folder).
 

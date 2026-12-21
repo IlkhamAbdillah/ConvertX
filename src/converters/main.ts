@@ -8,6 +8,7 @@ import {
   splitFileName,
 } from "../helpers/normalizeFiletype";
 import { moveToUniquePath } from "../helpers/uniquePath";
+import { ConverterError } from "./errors";
 import { convert as convertassimp, properties as propertiesassimp } from "./assimp";
 import { convert as convertCalibre, properties as propertiesCalibre } from "./calibre";
 import { convert as convertDasel, properties as propertiesDasel } from "./dasel";
@@ -26,6 +27,9 @@ import { convert as convertLibreOffice, properties as propertiesLibreOffice } fr
 import { convert as convertMarkitdown, properties as propertiesMarkitdown } from "./markitdown";
 import { convert as convertMsgconvert, properties as propertiesMsgconvert } from "./msgconvert";
 import { convert as convertOcr, properties as propertiesOcr } from "./ocr";
+import { convert as convertPdfpages, properties as propertiesPdfpages } from "./pdfpages";
+import { convert as convertPdfslides, properties as propertiesPdfslides } from "./pdfslides";
+import { convert as convertSmart, properties as propertiesSmart } from "./smart";
 import { convert as convertOxidocs, properties as propertiesOxidocs } from "./oxidocs";
 import { convert as convertPandoc, properties as propertiesPandoc } from "./pandoc";
 import { convert as convertPdftops, properties as propertiesPdftops } from "./pdftops";
@@ -66,6 +70,11 @@ const properties: Record<
     ) => unknown;
   }
 > = {
+  // personal addition: every page of a PDF as an image (Inkscape and vips below only do page 1)
+  pdfpages: {
+    properties: propertiesPdfpages,
+    converter: convertPdfpages,
+  },
   // Prioritize Inkscape for EMF files as it handles them better than ImageMagick
   inkscape: {
     properties: propertiesInkscape,
@@ -165,6 +174,16 @@ const properties: Record<
     properties: propertiesOcr,
     converter: convertOcr,
   },
+  // personal addition: AI vision for slides and diagrams (pdf2md-smart from ~/tools/pdf2md)
+  smart: {
+    properties: propertiesSmart,
+    converter: convertSmart,
+  },
+  // personal addition: PDF to PowerPoint/ODP through LibreOffice Impress
+  pdfslides: {
+    properties: propertiesPdfslides,
+    converter: convertPdfslides,
+  },
 };
 
 function chunks<T>(arr: T[], size: number): T[][] {
@@ -177,10 +196,17 @@ function chunks<T>(arr: T[], size: number): T[][] {
 }
 
 /** Statuses mainConverter reports when a conversion did not happen. */
-export const CONVERSION_FAILED: ReadonlySet<string> = new Set([
+const CONVERSION_FAILED: ReadonlySet<string> = new Set([
   "File type not supported",
   "Failed, check logs",
 ]);
+
+/** Prefix of a failure status that carries a message for the user (from a ConverterError). */
+const FAILED_PREFIX = "Failed: ";
+
+/** True when the status says the conversion did not happen. */
+export const isConversionFailure = (status: string) =>
+  CONVERSION_FAILED.has(status) || status.startsWith(FAILED_PREFIX);
 
 /** Status of a conversion that reported success but only wrote empty files. */
 export const EMPTY_OUTPUT = "Converter produced an empty file";
@@ -275,7 +301,7 @@ export async function handleConvert({
           // A failed converter can leave a half-written or empty file behind: such files stay in
           // the work folder (removed below) and never reach outputDir.
           const outputs: string[] = [];
-          if (CONVERSION_FAILED.has(status)) {
+          if (isConversionFailure(status)) {
             const result: FileResult = { input, outputs, status };
             onFileDone?.(result);
             return result;
@@ -373,7 +399,7 @@ async function mainConverter(
       `Failed to convert ${inputFilePath} from ${fileType} to ${convertTo} using ${converterName}.`,
       error,
     );
-    return "Failed, check logs";
+    return error instanceof ConverterError ? FAILED_PREFIX + error.message : "Failed, check logs";
   }
 }
 

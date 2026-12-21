@@ -187,6 +187,11 @@ describe("describeResult", () => {
     ],
     ["Done", [], { status: "failed", outputs: [], message: "Converter produced no output" }],
     [
+      "Failed: Jalankan Ollama dulu.",
+      [],
+      { status: "failed", outputs: [], message: "Jalankan Ollama dulu." },
+    ],
+    [
       "Converter produced an empty file",
       [],
       { status: "failed", outputs: [], message: "Converter produced an empty file" },

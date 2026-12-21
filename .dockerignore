@@ -25,3 +25,6 @@ renovate.json
 SECURITY.md
 CLAUDE.md
 plan.md
+
+# outputs of the integration tests (written as root by the test container)
+tests/integration/converters/outputs

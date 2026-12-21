@@ -100,9 +100,12 @@ describe("converter registry", () => {
       "ocr",
       "oxidocs",
       "pandoc",
+      "pdfpages",
+      "pdfslides",
       "pdftops",
       "potrace",
       "resvg",
+      "smart",
       "vcf",
       "vips",
       "vtracer",
@@ -253,6 +256,20 @@ describe("mainConverter", () => {
       await mainConverter(`${uploadsDir}missing.vcf`, "vcf", "csv", "out.csv", undefined, "vcf"),
     ).toBe("Failed, check logs");
     expect(output.errors.join("\n")).toContain("using vcf");
+  });
+
+  test("returns the message of a ConverterError, for the user", async () => {
+    const before = process.env.OLLAMA_URL;
+    // nothing listens on port 1: the smart converter cannot reach Ollama
+    process.env.OLLAMA_URL = "http://127.0.0.1:1";
+    try {
+      expect(
+        await mainConverter(`${uploadsDir}slides.pdf`, "pdf", "markdown", "out.md", {}, "smart"),
+      ).toBe("Failed: Ollama tidak bisa dihubungi di http://127.0.0.1:1. Jalankan Ollama dulu.");
+    } finally {
+      if (before === undefined) delete process.env.OLLAMA_URL;
+      else process.env.OLLAMA_URL = before;
+    }
   });
 
   test.each([
@@ -492,6 +509,25 @@ describe("handleConvert", () => {
     expect(result).toEqual({ input: inputPaths[0]!, outputs: [], status: "Failed, check logs" });
     expect(readdirSync(outputDir)).toEqual([]);
     expect(readdirSync(workDir)).toEqual([]);
+  });
+
+  test("moves nothing when the converter fails with a message for the user", async () => {
+    const inputPaths = await writeInputs(["slides.pdf"]);
+
+    const [result] = await handleConvert({
+      inputPaths,
+      outputDir,
+      workDir,
+      convertTo: "md",
+      convertFile: async (_input, _type, _to, targetPath) => {
+        await writeFile(targetPath, "partial");
+        return "Failed: Jalankan Ollama dulu.";
+      },
+    });
+
+    expect(result?.status).toBe("Failed: Jalankan Ollama dulu.");
+    expect(result?.outputs).toEqual([]);
+    expect(readdirSync(outputDir)).toEqual([]);
   });
 
   test("reports an empty output as a failure and moves nothing", async () => {

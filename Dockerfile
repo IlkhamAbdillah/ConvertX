@@ -129,6 +129,18 @@ ENV PATH="/opt/yt-dlp:${PATH}"
 # Deno: the JavaScript runtime yt-dlp needs for YouTube
 COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
 
+# The "smart" converter: pdf2md-smart (from ~/tools/pdf2md) runs in the MarkItDown venv and needs
+# PyMuPDF (page analysis, rendering) and the OpenAI client (Ollama's API). After the downloads above,
+# so changing it does not repeat them.
+# LibreOffice Impress: PDF to PPTX/ODP (converter "pdfslides"); upstream installs only Writer, Calc, Draw
+# python3-uno: engines/pdf2slides.py drives LibreOffice to embed the fonts in the presentation
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-impress-nogui python3-uno \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN pipx inject markitdown "pymupdf==1.28.2" "openai>=1.40" && \
+  /opt/pipx/venvs/markitdown/bin/python -c "import pymupdf, openai, markitdown"
+COPY engines/ /app/engines/
+
 COPY --from=base /app/public/ /app/public/
 COPY --from=base /app/dist/convertx /app/convertx
 

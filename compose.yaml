@@ -10,10 +10,12 @@ services:
     pull_policy: build
     container_name: convertx
     restart: unless-stopped
-    ports:
-      # only this PC can reach it: there is no login
-      - "127.0.0.1:3000:3000"
+    # The host's network, so the container reaches Ollama on Windows' localhost (WSL mirrored
+    # networking); a published port cannot. BIND_ADDRESS keeps ConvertX on 127.0.0.1: only this
+    # PC can open it, there is no login. Open http://127.0.0.1:3000 (or localhost).
+    network_mode: host
     environment:
+      - BIND_ADDRESS=127.0.0.1
       - PUID=1000
       - PGID=1000
       - TZ=Asia/Jakarta
@@ -22,6 +24,20 @@ services:
       - CONVERT_OUTPUT_LABEL=C:\Users\ilham\OneDrive\Documents\Tools\ConvertX
       - DOWNLOAD_OUTPUT_LABEL=C:\Users\ilham\Downloads
       # - FFMPEG_ARGS=-hwaccel vaapi
+      # OCR (converter "ocr")
+      # - OCR_LANGUAGES=ind+eng+jpn
+      # AI vision (converter "smart"): Ollama for Windows/WSL, or bedrock:<model id>
+      - OLLAMA_URL=http://127.0.0.1:11434
+      - SMART_MODEL=qwen3.5:9b
+      # - SMART_MODEL=bedrock:apac.amazon.nova-pro-v1:0
+      - BEDROCK_REGION=ap-southeast-1
+      - BEDROCK_API_KEY_FILE=/run/secrets/bedrock-api-key
     volumes:
       - /mnt/c/Users/ilham/OneDrive/Documents/Tools/ConvertX:/out/convert
       - /mnt/c/Users/ilham/Downloads:/out/downloads
+      # Windows fonts, read-only: LibreOffice uses them and pdfslides embeds them in .pptx files
+      # (a font installed "for me only" lands in the second folder)
+      - /mnt/c/Windows/Fonts:/usr/share/fonts/windows:ro
+      - /mnt/c/Users/ilham/AppData/Local/Microsoft/Windows/Fonts:/usr/share/fonts/windows-user:ro
+      # Bedrock API key of pdf2md (only read when SMART_MODEL is bedrock:...)
+      - ${HOME}/.config/pdf2md/bedrock-api-key:/run/secrets/bedrock-api-key:ro

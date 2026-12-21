@@ -56,7 +56,12 @@ if (process.env.NODE_ENV !== "production") {
   });
 }
 
-app.listen(process.env.PORT || 3000);
+// BIND_ADDRESS=127.0.0.1 keeps the server off the network when the container shares the host's
+// network (compose.yaml: network_mode host, needed to reach Ollama on Windows' localhost)
+app.listen({
+  hostname: process.env.BIND_ADDRESS || "0.0.0.0",
+  port: Number(process.env.PORT) || 3000,
+});
 
 const host = app.server?.hostname ?? "localhost";
 const port = app.server?.port ?? (process.env.PORT || 3000);

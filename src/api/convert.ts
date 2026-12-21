@@ -5,8 +5,8 @@ import { Elysia, t } from "elysia";
 import sanitize from "sanitize-filename";
 
 import {
-  CONVERSION_FAILED,
   EMPTY_OUTPUT,
+  isConversionFailure,
   getPossibleTargets,
   getTargetsForConverter,
   handleConvert,
@@ -60,8 +60,9 @@ export function describeResult(
   status: string,
   outputs: string[],
 ): Pick<JobFile, "status" | "outputs" | "message"> {
-  if (CONVERSION_FAILED.has(status) || status === EMPTY_OUTPUT) {
-    return { status: "failed", outputs, message: status };
+  if (isConversionFailure(status) || status === EMPTY_OUTPUT) {
+    // "Failed: <what to do>" from a ConverterError: show only the message
+    return { status: "failed", outputs, message: status.replace(/^Failed: /, "") };
   }
   if (outputs.length === 0) {
     return { status: "failed", outputs, message: "Converter produced no output" };
