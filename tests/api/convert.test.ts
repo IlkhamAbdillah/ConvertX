@@ -186,6 +186,11 @@ describe("describeResult", () => {
       { status: "failed", outputs: [], message: "File type not supported" },
     ],
     ["Done", [], { status: "failed", outputs: [], message: "Converter produced no output" }],
+    [
+      "Converter produced an empty file",
+      [],
+      { status: "failed", outputs: [], message: "Converter produced an empty file" },
+    ],
   ])("%p with %p", (status, outputs, expected) => {
     expect(describeResult(status, outputs)).toEqual(expected as never);
   });

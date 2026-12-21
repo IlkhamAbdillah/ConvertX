@@ -170,6 +170,15 @@ function chunks<T>(arr: T[], size: number): T[][] {
   );
 }
 
+/** Statuses mainConverter reports when a conversion did not happen. */
+export const CONVERSION_FAILED: ReadonlySet<string> = new Set([
+  "File type not supported",
+  "Failed, check logs",
+]);
+
+/** Status of a conversion that reported success but only wrote empty files. */
+export const EMPTY_OUTPUT = "Converter produced an empty file";
+
 export type FileResult = {
   /** Path of the input file. */
   input: string;
@@ -209,7 +218,8 @@ export function outputFileName(fileName: string, convertTo: string): string {
 
 /**
  * Converts every input file and moves the results into outputDir, never overwriting a file that
- * is already there (a taken name becomes "name (1).ext"). Each file is converted in its own fresh
+ * is already there (a taken name becomes "name (1).ext"). Nothing is moved for a failed
+ * conversion, and empty files are never moved. Each file is converted in its own fresh
  * folder under workDir, so outputs of different files cannot mix; the folder is removed
  * afterwards. Runs at most MAX_CONVERT_PROCESS conversions at once (0 = all at once). onFileDone
  * is called as soon as a file finishes.
@@ -221,6 +231,7 @@ export async function handleConvert({
   convertTo,
   converterName,
   onFileDone,
+  convertFile = mainConverter,
 }: {
   inputPaths: string[];
   outputDir: string;
@@ -228,6 +239,8 @@ export async function handleConvert({
   convertTo: string;
   converterName?: string;
   onFileDone?: (result: FileResult) => void;
+  /** The conversion itself; tests replace it. */
+  convertFile?: typeof mainConverter;
 }): Promise<FileResult[]> {
   await fs.promises.mkdir(outputDir, { recursive: true });
   await fs.promises.mkdir(workDir, { recursive: true });
@@ -244,7 +257,7 @@ export async function handleConvert({
         const fileWorkDir = await fs.promises.mkdtemp(path.join(workDir, "file-"));
         try {
           const targetPath = path.join(fileWorkDir, newFileName);
-          const status = await mainConverter(
+          const status = await convertFile(
             input,
             fileType,
             convertTo,
@@ -253,9 +266,26 @@ export async function handleConvert({
             converterName,
           );
 
+          // A failed converter can leave a half-written or empty file behind: such files stay in
+          // the work folder (removed below) and never reach outputDir.
           const outputs: string[] = [];
+          if (CONVERSION_FAILED.has(status)) {
+            const result: FileResult = { input, outputs, status };
+            onFileDone?.(result);
+            return result;
+          }
           const produced = findOutputFiles(await fs.promises.readdir(fileWorkDir), targetPath);
+          const nonEmpty: string[] = [];
           for (const name of produced) {
+            const { size } = await fs.promises.stat(path.join(fileWorkDir, name));
+            if (size > 0) nonEmpty.push(name);
+          }
+          if (produced.length > 0 && nonEmpty.length === 0) {
+            const result: FileResult = { input, outputs, status: EMPTY_OUTPUT };
+            onFileDone?.(result);
+            return result;
+          }
+          for (const name of nonEmpty) {
             outputs.push(await moveToUniquePath(path.join(fileWorkDir, name), outputDir, name));
           }
 

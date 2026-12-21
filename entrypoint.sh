@@ -36,11 +36,13 @@ if [ "$(stat -c '%u:%g' /home/convertx)" != "$PUID:$PGID" ]; then
   chown -R convertx:convertx /home/convertx
 fi
 
-# Ensure /app/data exists and fix permissions only if the mount point ownership differs
-mkdir -p /app/data
-if [ "$(stat -c '%u:%g' /app/data)" != "$PUID:$PGID" ]; then
-  find /app/data \( ! -user "$PUID" -o ! -group "$PGID" \) -exec chown -h "$PUID:$PGID" '{}' +
+# yt-dlp updates itself in place (UI "Update" button), so the app user must own it
+if [ -d /opt/yt-dlp ] && [ "$(stat -c '%u:%g' /opt/yt-dlp/yt-dlp)" != "$PUID:$PGID" ]; then
+  chown -R "$PUID:$PGID" /opt/yt-dlp
 fi
+
+# The output folders are mounted from the host and are never chowned: they hold the user's own
+# files (e.g. the Windows Downloads folder).
 
 export HOME=/home/convertx
 

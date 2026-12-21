@@ -5,6 +5,8 @@ import { Elysia, t } from "elysia";
 import sanitize from "sanitize-filename";
 
 import {
+  CONVERSION_FAILED,
+  EMPTY_OUTPUT,
   getPossibleTargets,
   getTargetsForConverter,
   handleConvert,
@@ -48,9 +50,6 @@ export function validateConvertRequest(
   return { target: normalized };
 }
 
-/** Statuses mainConverter reports when a conversion did not happen. */
-const FAILURE_STATUSES = new Set(["File type not supported", "Failed, check logs"]);
-
 /**
  * Turns a converter result into a file status. Success means the converter did not report a
  * failure and wrote at least one file. Converters report success in different ways ("Done",
@@ -61,7 +60,7 @@ export function describeResult(
   status: string,
   outputs: string[],
 ): Pick<JobFile, "status" | "outputs" | "message"> {
-  if (FAILURE_STATUSES.has(status)) {
+  if (CONVERSION_FAILED.has(status) || status === EMPTY_OUTPUT) {
     return { status: "failed", outputs, message: status };
   }
   if (outputs.length === 0) {

@@ -472,4 +472,66 @@ describe("handleConvert", () => {
 
     expect(existsSync(inputPaths[0]!)).toBe(true);
   });
+
+  test("moves nothing to outputDir when the conversion fails, even a half-written file", async () => {
+    const inputPaths = await writeInputs(["song.mp3"]);
+
+    const [result] = await handleConvert({
+      inputPaths,
+      outputDir,
+      workDir,
+      convertTo: "mp4",
+      // like ffmpeg: creates the target, then fails
+      convertFile: async (_input, _type, _to, targetPath) => {
+        await writeFile(targetPath, "partial");
+        return "Failed, check logs";
+      },
+    });
+
+    expect(result).toEqual({ input: inputPaths[0]!, outputs: [], status: "Failed, check logs" });
+    expect(readdirSync(outputDir)).toEqual([]);
+    expect(readdirSync(workDir)).toEqual([]);
+  });
+
+  test("reports an empty output as a failure and moves nothing", async () => {
+    const inputPaths = await writeInputs(["song.mp3"]);
+
+    const [result] = await handleConvert({
+      inputPaths,
+      outputDir,
+      workDir,
+      convertTo: "mp4",
+      convertFile: async (_input, _type, _to, targetPath) => {
+        await writeFile(targetPath, "");
+        return "Done";
+      },
+    });
+
+    expect(result).toEqual({
+      input: inputPaths[0]!,
+      outputs: [],
+      status: "Converter produced an empty file",
+    });
+    expect(readdirSync(outputDir)).toEqual([]);
+  });
+
+  test("of several pages, moves only the ones that are not empty", async () => {
+    const inputPaths = await writeInputs(["doc.pdf"]);
+
+    const [result] = await handleConvert({
+      inputPaths,
+      outputDir,
+      workDir,
+      convertTo: "png",
+      convertFile: async (_input, _type, _to, targetPath) => {
+        const base = targetPath.replace(/\.png$/, "");
+        await writeFile(`${base}-1.png`, "page 1");
+        await writeFile(`${base}-2.png`, "");
+        return "Done";
+      },
+    });
+
+    expect(result?.outputs).toEqual(["doc-1.png"]);
+    expect(readdirSync(outputDir)).toEqual(["doc-1.png"]);
+  });
 });

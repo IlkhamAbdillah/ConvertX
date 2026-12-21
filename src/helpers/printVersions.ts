@@ -1,7 +1,8 @@
-import { exec } from "node:child_process";
+import { exec, execFile } from "node:child_process";
 import { readFile } from "node:fs";
 
 import { version } from "../../package.json";
+import { YTDLP_PATH } from "./env";
 
 console.log(`ConvertX v${version}`);
 
@@ -220,6 +221,28 @@ if (process.env.NODE_ENV === "production") {
     if (stdout) {
       const ver = stdout.match(/([\d.]+)/)?.[1] || "unknown";
       console.log(`markitdown v${ver}`);
+    }
+  });
+
+  execFile(YTDLP_PATH, ["--version"], (error, stdout) => {
+    if (error) {
+      console.error("yt-dlp is not installed");
+      return;
+    }
+
+    if (stdout) {
+      console.log(`yt-dlp v${stdout.trim()}`);
+    }
+  });
+
+  exec("deno --version", (error, stdout) => {
+    if (error) {
+      console.error("deno is not installed (yt-dlp needs it for YouTube)");
+      return;
+    }
+
+    if (stdout) {
+      console.log(`deno v${stdout.match(/deno ([\d.]+)/)?.[1] || "unknown"}`);
     }
   });
 
