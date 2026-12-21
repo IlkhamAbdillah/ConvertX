@@ -2,7 +2,6 @@ import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { Elysia, t } from "elysia";
-import sanitize from "sanitize-filename";
 
 import {
   EMPTY_OUTPUT,
@@ -14,10 +13,10 @@ import {
 } from "../converters/main";
 import { CONVERT_OUTPUT_DIR, WORK_DIR } from "../helpers/env";
 import { normalizeFiletype } from "../helpers/normalizeFiletype";
-import { finalStatus, type JobFile, jobStore, type JobStore } from "../jobs";
+import { finalStatus, type Job, type JobFile, jobStore, type JobStore } from "../jobs";
+import { safeUploadName, type UploadStore, uploadStore } from "../uploads";
 
-/** Safe name for an uploaded file; never empty, never a path. */
-export const safeUploadName = (name: string): string => sanitize(name).trim() || "file";
+export { safeUploadName };
 
 /** Targets the converter offers for a file name, or [] when it cannot read that file type. */
 const targetsFor = (fileName: string, converter: string): string[] =>
@@ -103,47 +102,91 @@ export async function startConvertJob(
     inputPaths.push(path);
   }
 
-  const run = async () => {
-    store.update(job.id, (j) => {
-      j.status = "running";
-      for (const f of j.files) f.status = "running";
-    });
-    try {
-      await mkdir(outputDir, { recursive: true });
-      await handleConvert({
-        inputPaths,
-        outputDir,
-        workDir: join(jobDir, "work"),
-        convertTo: target,
-        converterName: converter,
-        onFileDone: (result) => {
-          const index = inputPaths.indexOf(result.input);
-          store.update(job.id, (j) => {
-            const file = j.files[index];
-            if (!file) return;
-            Object.assign(file, describeResult(result.status, result.outputs));
-          });
-        },
-      });
-      store.update(job.id, (j) => {
-        j.status = finalStatus(j.files);
-      });
-    } catch (error) {
-      console.error(`Convert job ${job.id} failed:`, error);
-      store.update(job.id, (j) => {
-        for (const f of j.files) {
-          if (f.status !== "done") f.status = "failed";
-        }
-        j.status = "failed";
-        j.error = error instanceof Error ? error.message : String(error);
-      });
-    } finally {
-      await rm(jobDir, { recursive: true, force: true });
-    }
-  };
-
-  const done = run();
+  const done = runConvertJob(store, job, { inputPaths, target, converter, outputDir, jobDir });
   return { job, done };
+}
+
+/**
+ * Converts files the user uploaded to a workspace earlier (see src/uploads.ts). The uploads stay
+ * where they are, so they can be converted again; each job file remembers its upload.
+ */
+function startUploadConvertJob(
+  store: JobStore,
+  uploads: UploadStore,
+  {
+    uploadIds,
+    target,
+    converter,
+    outputDir,
+    workDir,
+  }: { uploadIds: string[]; target: string; converter: string; outputDir: string; workDir: string },
+) {
+  const items = [...new Set(uploadIds)].map((id) => uploads.get(id)!);
+  const job = store.create({
+    kind: "convert",
+    target,
+    tool: converter,
+    outputDir,
+    files: items.map((u) => ({ name: u.name, uploadId: u.id, status: "pending", outputs: [] })),
+  });
+  const done = runConvertJob(store, job, {
+    inputPaths: items.map((u) => uploads.path(u)),
+    target,
+    converter,
+    outputDir,
+    jobDir: join(workDir, `job-${job.id}`),
+  });
+  return { job, done };
+}
+
+/** Runs the conversion of a created job and removes jobDir afterwards. */
+async function runConvertJob(
+  store: JobStore,
+  job: Job,
+  {
+    inputPaths,
+    target,
+    converter,
+    outputDir,
+    jobDir,
+  }: { inputPaths: string[]; target: string; converter: string; outputDir: string; jobDir: string },
+) {
+  store.update(job.id, (j) => {
+    j.status = "running";
+    for (const f of j.files) f.status = "running";
+  });
+  try {
+    await mkdir(outputDir, { recursive: true });
+    await handleConvert({
+      inputPaths,
+      outputDir,
+      workDir: join(jobDir, "work"),
+      convertTo: target,
+      converterName: converter,
+      onFileDone: (result) => {
+        const index = inputPaths.indexOf(result.input);
+        store.update(job.id, (j) => {
+          const file = j.files[index];
+          if (!file) return;
+          Object.assign(file, describeResult(result.status, result.outputs));
+        });
+      },
+    });
+    store.update(job.id, (j) => {
+      j.status = finalStatus(j.files);
+    });
+  } catch (error) {
+    console.error(`Convert job ${job.id} failed:`, error);
+    store.update(job.id, (j) => {
+      for (const f of j.files) {
+        if (f.status !== "done") f.status = "failed";
+      }
+      j.status = "failed";
+      j.error = error instanceof Error ? error.message : String(error);
+    });
+  } finally {
+    await rm(jobDir, { recursive: true, force: true });
+  }
 }
 
 export const convertApi = new Elysia({ prefix: "/api" })
@@ -182,6 +225,38 @@ export const convertApi = new Elysia({ prefix: "/api" })
     {
       body: t.Object({
         files: t.Files(),
+        target: t.String({ minLength: 1 }),
+        converter: t.String({ minLength: 1 }),
+      }),
+    },
+  )
+  .post(
+    "/uploads/convert",
+    ({ body, status }) => {
+      const uploads = body.uploads.map((id) => uploadStore.get(id));
+      if (uploads.length === 0 || uploads.some((u) => !u)) {
+        return status(404, { error: "File tidak ditemukan, unggah ulang" });
+      }
+      const checked = validateConvertRequest(
+        uploads.map((u) => u!.name),
+        body.target,
+        body.converter,
+      );
+      if ("error" in checked) {
+        return status(400, { error: checked.error });
+      }
+      const { job } = startUploadConvertJob(jobStore, uploadStore, {
+        uploadIds: body.uploads,
+        target: checked.target,
+        converter: body.converter,
+        outputDir: CONVERT_OUTPUT_DIR,
+        workDir: WORK_DIR,
+      });
+      return { jobId: job.id };
+    },
+    {
+      body: t.Object({
+        uploads: t.Array(t.String(), { minItems: 1, maxItems: 500 }),
         target: t.String({ minLength: 1 }),
         converter: t.String({ minLength: 1 }),
       }),

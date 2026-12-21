@@ -7,11 +7,14 @@ import { Elysia } from "elysia";
 import { configApi } from "./api/config";
 import { convertApi } from "./api/convert";
 import { downloadApi } from "./api/download";
+import { filesApi } from "./api/files";
 import { jobsApi } from "./api/jobs";
 import { CONVERT_OUTPUT_DIR, DOWNLOAD_OUTPUT_DIR, WORK_DIR } from "./helpers/env";
 import "./helpers/printVersions";
+import { download } from "./pages/download";
 import { healthcheck } from "./pages/healthcheck";
 import { root } from "./pages/root";
+import { workspace } from "./pages/workspace";
 
 // Anything left in the work dir belongs to a job that was interrupted by a restart.
 rmSync(WORK_DIR, { recursive: true, force: true });
@@ -32,6 +35,9 @@ const app = new Elysia({
     }),
   )
   .use(root)
+  .use(workspace)
+  .use(download)
+  .use(filesApi())
   .use(configApi)
   .use(convertApi)
   .use(downloadApi)

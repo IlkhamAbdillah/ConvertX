@@ -16,6 +16,8 @@ export type JobFile = {
   outputs: string[];
   /** Why it failed, or a converter message. */
   message?: string;
+  /** The workspace upload this file was converted from (src/uploads.ts). */
+  uploadId?: string;
 };
 
 export type Job = {

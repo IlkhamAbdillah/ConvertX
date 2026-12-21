@@ -1,51 +1,115 @@
-import { describe, expect, test } from "bun:test";
-
 import {
-  commonTargets,
   extensionKey,
-  filterOptions,
+  filterTargets,
   formatBytes,
   joinLabel,
+  preferEngines,
+  sizeChange,
+  splitPopular,
+  supports,
+  targetOptions,
 } from "../../public/lib";
 
-describe("commonTargets", () => {
-  test("is empty without files", () => {
-    expect(commonTargets([])).toEqual([]);
+describe("targetOptions", () => {
+  test("is empty for an unsupported file", () => {
+    expect(targetOptions({})).toEqual([]);
   });
 
-  test("for one file lists every converter with its targets, in server order", () => {
-    expect(commonTargets([{ vips: ["png", "jpeg"], ffmpeg: ["gif"] }])).toEqual([
-      { converter: "vips", targets: ["png", "jpeg"] },
-      { converter: "ffmpeg", targets: ["gif"] },
+  test("merges a format offered by several converters, keeping server order", () => {
+    expect(
+      targetOptions({
+        calibre: ["docx", "epub"],
+        libreoffice: ["docx", "odt"],
+      }),
+    ).toEqual([
+      {
+        key: "docx",
+        label: "docx",
+        engines: [
+          { converter: "calibre", target: "docx" },
+          { converter: "libreoffice", target: "docx" },
+        ],
+      },
+      { key: "epub", label: "epub", engines: [{ converter: "calibre", target: "epub" }] },
+      { key: "odt", label: "odt", engines: [{ converter: "libreoffice", target: "odt" }] },
     ]);
   });
 
-  test("keeps only converters and targets that work for all files", () => {
-    expect(
-      commonTargets([
-        { vips: ["png", "jpeg", "webp"], ffmpeg: ["gif"], inkscape: ["svg"] },
-        { vips: ["jpeg", "webp", "avif"], ffmpeg: ["mp4"] },
-      ]),
-    ).toEqual([{ converter: "vips", targets: ["jpeg", "webp"] }]);
+  test("treats spellings of one format as one option, labelled the familiar way", () => {
+    const [jpeg, md] = targetOptions({
+      vips: ["jpeg"],
+      imagemagick: ["jpg"],
+      pandoc: ["markdown"],
+    });
+    expect(jpeg).toEqual({
+      key: "jpeg",
+      label: "jpg",
+      engines: [
+        { converter: "vips", target: "jpeg" },
+        { converter: "imagemagick", target: "jpg" },
+      ],
+    });
+    expect(md?.label).toBe("md");
+  });
+
+  test("keeps variants that are different formats apart", () => {
+    expect(targetOptions({ pandoc: ["markdown", "markdown_strict"] }).map((o) => o.key)).toEqual([
+      "markdown",
+      "markdown_strict",
+    ]);
   });
 });
 
-describe("filterOptions", () => {
-  const options = [
-    { converter: "vips", targets: ["png", "jpeg"] },
-    { converter: "imagemagick", targets: ["png", "pdf"] },
-  ];
+describe("preferEngines", () => {
+  test("moves preferred converters to the front, otherwise keeps server order", () => {
+    const [webm] = preferEngines(
+      targetOptions({ imagemagick: ["webm"], vips: ["webm"], ffmpeg: ["webm"] }),
+      ["ffmpeg"],
+    );
+    expect(webm?.engines.map((e) => e.converter)).toEqual(["ffmpeg", "imagemagick", "vips"]);
+  });
+});
+
+describe("splitPopular", () => {
+  const options = targetOptions({ x: ["tiff", "png", "bmp", "avif", "jpeg"] });
+
+  test("popular formats come in the category's order, the rest alphabetically", () => {
+    const { popular, others } = splitPopular(options, ["png", "jpeg", "webp"]);
+    expect(popular.map((o) => o.key)).toEqual(["png", "jpeg"]);
+    expect(others.map((o) => o.key)).toEqual(["avif", "bmp", "tiff"]);
+  });
+});
+
+describe("filterTargets", () => {
+  const options = targetOptions({ x: ["png", "jpeg", "pdf"] });
 
   test("returns everything for an empty query", () => {
-    expect(filterOptions(options, "  ")).toBe(options);
+    expect(filterTargets(options, "  ")).toBe(options);
   });
 
-  test("matches targets case-insensitively", () => {
-    expect(filterOptions(options, "PD")).toEqual([{ converter: "imagemagick", targets: ["pdf"] }]);
+  test("matches label or key, case-insensitively", () => {
+    expect(filterTargets(options, "JP").map((o) => o.label)).toEqual(["jpg"]);
+    expect(filterTargets(options, "jpeg").map((o) => o.label)).toEqual(["jpg"]);
   });
+});
 
-  test("a converter name match keeps all its targets", () => {
-    expect(filterOptions(options, "vips")).toEqual([options[0]]);
+describe("supports", () => {
+  test("checks converter and normalized format", () => {
+    const map = { imagemagick: ["jpg", "png"] };
+    expect(supports(map, "imagemagick", "jpeg")).toBe(true);
+    expect(supports(map, "vips", "jpeg")).toBe(false);
+    expect(supports(map, "imagemagick", "webp")).toBe(false);
+  });
+});
+
+describe("sizeChange", () => {
+  test.each([
+    [1000, 280, "−72%"],
+    [1000, 1150, "+15%"],
+    [1000, 1001, "±0%"],
+    [0, 10, ""],
+  ])("%p → %p = %p", (before, after, text) => {
+    expect(sizeChange(before, after)).toBe(text);
   });
 });
 

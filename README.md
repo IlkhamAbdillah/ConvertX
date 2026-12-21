@@ -12,6 +12,12 @@ pengguna**, tanpa login dan tanpa database, yang
   dan
 - **mengunduh audio/video dari URL** (yt-dlp) sebagai **MP3** atau **MP4** dengan pilihan resolusi.
 
+Halaman awal berisi kategori (Dokumen, Gambar, Audio, Video, Data, Lainnya, Download dari URL).
+Tiap kategori membuka workspace tiga panel: daftar file di kiri, pratinjau file asli di tengah,
+pilihan format dan pratinjau hasil di kanan. Format yang tidak bisa dibuka browser (Word, PowerPoint,
+e-book, HEIC, RAW, …) dipratinjau lewat PDF/PNG buatan server. File yang diunggah disimpan sementara
+di server (sampai dihapus, 24 jam, atau restart) supaya bisa dikonversi berkali-kali.
+
 Hasil tidak pernah menimpa file yang sudah ada: nama yang sudah dipakai menjadi `nama (1).ext`.
 Konversi yang gagal tidak meninggalkan file apa pun di folder hasil.
 
@@ -135,18 +141,25 @@ tetap akan diganti di PC lain.
 
 UI memakai API ini; bisa juga dipanggil langsung.
 
-| Endpoint                       | Keterangan                                                   |
-| ------------------------------ | ------------------------------------------------------------ |
-| `GET  /api/config`             | Label folder hasil                                           |
-| `GET  /api/targets?file=x.png` | Format tujuan per converter (`?ext=png` juga bisa)           |
-| `POST /api/convert`            | multipart: `files` (1+), `target`, `converter` → `{ jobId }` |
-| `POST /api/download`           | JSON `{ url, format: "mp3"\|"mp4", quality? }` → `{ jobId }` |
-| `GET  /api/jobs`               | Job selama server menyala (terbaru dulu)                     |
-| `GET  /api/jobs/:id/events`    | Progres live (server-sent events)                            |
-| `POST /api/jobs/:id/cancel`    | Batalkan download yang sedang berjalan                       |
-| `GET  /api/ytdlp/version`      | Versi yt-dlp                                                 |
-| `POST /api/ytdlp/update`       | JSON `{ channel?: "stable"\|"nightly" }`                     |
-| `GET  /healthcheck`            | `{ status: "ok" }`                                           |
+| Endpoint                         | Keterangan                                                   |
+| -------------------------------- | ------------------------------------------------------------ |
+| `GET  /api/config`               | Label folder hasil                                           |
+| `GET  /api/targets?file=x.png`   | Format tujuan per converter (`?ext=png` juga bisa)           |
+| `POST /api/convert`              | multipart: `files` (1+), `target`, `converter` → `{ jobId }` |
+| `POST /api/uploads`              | multipart `files`: simpan file untuk workspace → `Upload[]`  |
+| `GET  /api/uploads?category=x`   | File workspace (per kategori)                                |
+| `DELETE /api/uploads/:id`        | Hapus file workspace (hasil konversi tetap ada)              |
+| `GET  /api/uploads/:id/file`     | File aslinya (untuk pratinjau)                               |
+| `GET  /api/uploads/:id/preview`  | Pratinjau buatan server (PDF/PNG) → `{ kind, url }`          |
+| `POST /api/uploads/convert`      | JSON `{ uploads: [id], target, converter }` → `{ jobId }`    |
+| `GET  /api/jobs/:id/files/:name` | File hasil konversi (`/preview` untuk pratinjau server)      |
+| `POST /api/download`             | JSON `{ url, format: "mp3"\|"mp4", quality? }` → `{ jobId }` |
+| `GET  /api/jobs`                 | Job selama server menyala (terbaru dulu)                     |
+| `GET  /api/jobs/:id/events`      | Progres live (server-sent events)                            |
+| `POST /api/jobs/:id/cancel`      | Batalkan download yang sedang berjalan                       |
+| `GET  /api/ytdlp/version`        | Versi yt-dlp                                                 |
+| `POST /api/ytdlp/update`         | JSON `{ channel?: "stable"\|"nightly" }`                     |
+| `GET  /healthcheck`              | `{ status: "ok" }`                                           |
 
 Contoh:
 

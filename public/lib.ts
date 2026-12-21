@@ -1,37 +1,129 @@
 // Pure helpers for the client, kept apart from the DOM code so they can be unit tested.
 
+import { normalizeFiletype } from "../src/helpers/normalizeFiletype";
+
 /** Targets per converter, as GET /api/targets returns them. */
 export type TargetMap = Record<string, string[]>;
 
-export type ConverterOption = { converter: string; targets: string[] };
+/** One target format offered for a file, with every converter ("engine") that can make it. */
+export type TargetOption = {
+  /** Normalized target name (normalizeFiletype), e.g. "jpeg" for both "jpg" and "jpeg". */
+  key: string;
+  /** Shown on the button. */
+  label: string;
+  /** In the server's priority order; the first is the default. target = what to send. */
+  engines: { converter: string; target: string }[];
+};
+
+const TARGET_LABELS: Record<string, string> = { jpeg: "jpg", markdown: "md", latex: "tex" };
+
+export const targetKey = (target: string) => normalizeFiletype(target);
 
 /**
- * The converters that can handle every one of the files, each with the targets they offer for all
- * of them. Keeps the converter order of the first map (the server's priority order) and the target
- * order of each converter.
+ * The targets of GET /api/targets merged by format: "docx" from Calibre and LibreOffice becomes one
+ * option with two engines. Keeps the order in which formats first appear.
  */
-export function commonTargets(maps: TargetMap[]): ConverterOption[] {
-  const [first, ...rest] = maps;
-  if (!first) return [];
-  const options: ConverterOption[] = [];
-  for (const [converter, targets] of Object.entries(first)) {
-    const common = targets.filter((target) => rest.every((m) => m[converter]?.includes(target)));
-    if (common.length > 0) options.push({ converter, targets: common });
+export function targetOptions(map: TargetMap): TargetOption[] {
+  const byKey = new Map<string, TargetOption>();
+  for (const [converter, targets] of Object.entries(map)) {
+    for (const target of targets) {
+      const key = targetKey(target);
+      let option = byKey.get(key);
+      if (!option) {
+        option = { key, label: TARGET_LABELS[key] ?? target, engines: [] };
+        byKey.set(key, option);
+      }
+      if (!option.engines.some((e) => e.converter === converter)) {
+        option.engines.push({ converter, target });
+      }
+    }
   }
-  return options;
+  return [...byKey.values()];
 }
 
-/** Options whose converter or target contains the query (case-insensitive). */
-export function filterOptions(options: ConverterOption[], query: string): ConverterOption[] {
+/** Puts the preferred converters first in every option, keeping the server order otherwise. */
+export function preferEngines(
+  options: TargetOption[],
+  preferred: readonly string[],
+): TargetOption[] {
+  const rank = (converter: string) => {
+    const i = preferred.indexOf(converter);
+    return i < 0 ? preferred.length : i;
+  };
+  return options.map((o) => ({
+    ...o,
+    // Array.prototype.sort is stable: converters with the same rank keep their order
+    engines: [...o.engines].sort((a, b) => rank(a.converter) - rank(b.converter)),
+  }));
+}
+
+/**
+ * Splits options into the category's popular formats (in the order of `popular`) and the rest
+ * (alphabetical).
+ */
+export function splitPopular(
+  options: TargetOption[],
+  popular: readonly string[],
+): { popular: TargetOption[]; others: TargetOption[] } {
+  const rank = (o: TargetOption) => popular.indexOf(o.key);
+  return {
+    popular: options.filter((o) => rank(o) >= 0).sort((a, b) => rank(a) - rank(b)),
+    others: options
+      .filter((o) => rank(o) < 0)
+      .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true })),
+  };
+}
+
+/** Options whose label or key contains the query (case-insensitive). */
+export function filterTargets(options: TargetOption[], query: string): TargetOption[] {
   const q = query.trim().toLowerCase();
   if (!q) return options;
-  return options
-    .map(({ converter, targets }) =>
-      converter.toLowerCase().includes(q)
-        ? { converter, targets }
-        : { converter, targets: targets.filter((t) => t.toLowerCase().includes(q)) },
-    )
-    .filter((o) => o.targets.length > 0);
+  return options.filter((o) => o.label.toLowerCase().includes(q) || o.key.includes(q));
+}
+
+/** True when the converter can turn a file with these targets into the format `key`. */
+export const supports = (map: TargetMap, converter: string, key: string) =>
+  map[converter]?.some((target) => targetKey(target) === key) ?? false;
+
+/** Readable names of the converters. */
+export const ENGINE_LABELS: Record<string, string> = {
+  pdfpages: "pdftoppm (semua halaman)",
+  inkscape: "Inkscape",
+  libjxl: "libjxl",
+  resvg: "resvg",
+  vips: "libvips",
+  libheif: "libheif",
+  xelatex: "XeLaTeX",
+  djvu: "DjVuLibre",
+  calibre: "Calibre",
+  dasel: "dasel",
+  libreoffice: "LibreOffice",
+  oxidocs: "oxidocs",
+  pandoc: "Pandoc",
+  msgconvert: "msgconvert",
+  dvisvgm: "dvisvgm",
+  imagemagick: "ImageMagick",
+  graphicsmagick: "GraphicsMagick",
+  assimp: "Assimp",
+  ffmpeg: "FFmpeg",
+  potrace: "Potrace",
+  vtracer: "VTracer",
+  vcf: "vcf",
+  markitDown: "MarkItDown",
+  pdftops: "pdftops",
+  ocr: "OCR (PDF hasil scan)",
+  smart: "AI vision",
+  pdfslides: "LibreOffice Impress",
+};
+
+export const engineLabel = (converter: string) => ENGINE_LABELS[converter] ?? converter;
+
+/** "−72%" / "+15%" / "±0%" from the size before to the size after. */
+export function sizeChange(before: number, after: number): string {
+  if (before <= 0) return "";
+  const percent = Math.round(((after - before) / before) * 100);
+  if (percent === 0) return "±0%";
+  return percent < 0 ? `−${-percent}%` : `+${percent}%`;
 }
 
 /**
