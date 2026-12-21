@@ -235,6 +235,36 @@ if (process.env.NODE_ENV === "production") {
     }
   });
 
+  // ocrmypdf --version is left out: its Python start-up is too slow for the start-up log
+  exec("tesseract --version", (error, stdout) => {
+    if (error) {
+      console.error("tesseract is not installed");
+      return;
+    }
+
+    if (stdout) {
+      console.log(`tesseract v${stdout.match(/tesseract v?([\d.]+)/)?.[1] || "unknown"}`);
+    }
+  });
+
+  exec("tesseract --list-langs", (error, stdout) => {
+    if (error) {
+      console.error("tesseract is not installed");
+      return;
+    }
+
+    if (stdout) {
+      const langs = stdout
+        .split("\n")
+        .slice(1)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      for (const lang of (process.env.OCR_LANGUAGES || "ind+eng+jpn").split("+")) {
+        if (!langs.includes(lang)) console.error(`tesseract language "${lang}" is not installed`);
+      }
+    }
+  });
+
   exec("deno --version", (error, stdout) => {
     if (error) {
       console.error("deno is not installed (yt-dlp needs it for YouTube)");

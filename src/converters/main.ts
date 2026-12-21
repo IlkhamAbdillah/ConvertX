@@ -25,6 +25,7 @@ import { convert as convertLibjxl, properties as propertiesLibjxl } from "./libj
 import { convert as convertLibreOffice, properties as propertiesLibreOffice } from "./libreoffice";
 import { convert as convertMarkitdown, properties as propertiesMarkitdown } from "./markitdown";
 import { convert as convertMsgconvert, properties as propertiesMsgconvert } from "./msgconvert";
+import { convert as convertOcr, properties as propertiesOcr } from "./ocr";
 import { convert as convertOxidocs, properties as propertiesOxidocs } from "./oxidocs";
 import { convert as convertPandoc, properties as propertiesPandoc } from "./pandoc";
 import { convert as convertPdftops, properties as propertiesPdftops } from "./pdftops";
@@ -158,6 +159,11 @@ const properties: Record<
   pdftops: {
     properties: propertiesPdftops,
     converter: convertPdftops,
+  },
+  // personal addition: OCR for image-only PDFs (from ~/tools/pdf2md)
+  ocr: {
+    properties: propertiesOcr,
+    converter: convertOcr,
   },
 };
 

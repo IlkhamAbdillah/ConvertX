@@ -20,7 +20,9 @@
     "soffice",
     "oxidocs",
     "perl",
-    "markitdown"
+    "markitdown",
+    "tesseract",
+    "pdftotext"
   ],
   "tailwind": {
     "entry": ["src/main.css"]

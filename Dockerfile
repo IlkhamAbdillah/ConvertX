@@ -70,6 +70,16 @@ RUN apt-get update && apt-get install -y \
 # Remove when patch is released
 RUN pipx runpip markitdown install --upgrade --no-cache-dir "Brotli>=1.2.1" "brotlicffi>=1.2.1.0"
 
+# OCR for image-only PDFs (the "ocr" converter, from ~/tools/pdf2md). Its own layer, so adding it
+# does not invalidate the large package layer above. Languages: Indonesian, English, Japanese.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+  ocrmypdf \
+  tesseract-ocr \
+  tesseract-ocr-eng \
+  tesseract-ocr-ind \
+  tesseract-ocr-jpn \
+  && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd -g 1000 convertx && \
   useradd -u 1000 -g convertx -d /home/convertx -m -s /bin/bash convertx
 

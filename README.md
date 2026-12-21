@@ -5,7 +5,9 @@
 Fork pribadi dari [C4illin/ConvertX](https://github.com/C4illin/ConvertX): web UI lokal untuk **satu
 pengguna**, tanpa login dan tanpa database, yang
 
-- **mengonversi file** dengan semua converter bawaan ConvertX, hasilnya langsung ke satu folder, dan
+- **mengonversi file** dengan semua converter bawaan ConvertX, hasilnya langsung ke satu folder,
+- **membaca PDF yang teksnya berupa gambar** (scan, screenshot, font rusak) dengan OCR, ke Markdown
+  atau ke PDF yang bisa dicari, dan
 - **mengunduh audio/video dari URL** (yt-dlp) sebagai **MP3** atau **MP4** dengan pilihan resolusi.
 
 Hasil tidak pernah menimpa file yang sudah ada: nama yang sudah dipakai menjadi `nama (1).ext`.
@@ -46,6 +48,7 @@ Folder ini tidak pernah di-chown oleh container.
 | `DOWNLOAD_OUTPUT_LABEL`              | = `DOWNLOAD_OUTPUT_DIR`   | Path yang ditampilkan di UI                                           |
 | `WORK_DIR`                           | `/tmp/convertx-work`      | Folder kerja sementara (upload, proses); dibersihkan setelah tiap job |
 | `MAX_CONVERT_PROCESS`                | `0` (tanpa batas)         | Jumlah konversi yang berjalan bersamaan dalam satu job                |
+| `OCR_LANGUAGES`                      | `ind+eng+jpn`             | Bahasa OCR (Tesseract), digabung dengan `+`                           |
 | `YTDLP_PATH`                         | `/opt/yt-dlp/yt-dlp`      | Lokasi yt-dlp                                                         |
 | `FFMPEG_ARGS` / `FFMPEG_OUTPUT_ARGS` |                           | Argumen tambahan ffmpeg untuk input/output, mis. `-hwaccel vaapi`     |
 | `PUID` / `PGID` / `UMASK`            | `1000` / `1000` / `002`   | User yang menjalankan aplikasi                                        |
@@ -65,6 +68,18 @@ cepat dari jaringan lokal.
   mengambil versi terbaru.
 - Hanya video di link yang diunduh, bukan seluruh playlist. Unduh hanya konten yang memang boleh
   diunduh.
+
+## OCR (PDF bergambar)
+
+Converter **ocr** (diadaptasi dari mesin `pdf2md` di `~/tools/pdf2md`) muncul di daftar format saat memilih PDF:
+
+- **md**: teks PDF sebagai Markdown.
+- **pdf**: PDF yang sama, ditambah lapisan teks yang bisa dicari dan disalin.
+
+Cara kerja: `ocrmypdf --skip-text` meng-OCR hanya halaman yang belum punya teks, lalu MarkItDown
+membacanya. Kalau teks bawaan PDF ternyata rusak (`(cid:N)`, font tanpa encoding), semua halaman di-OCR
+ulang (`--force-ocr`) dan job diberi catatan "full-page OCR". Bahasa: Indonesia, Inggris, Jepang
+(`OCR_LANGUAGES`). OCR butuh waktu: hitungan detik sampai menit per halaman.
 
 ## API
 
@@ -93,31 +108,32 @@ curl -H 'content-type: application/json' \
 
 ## Converter
 
-| Converter                                                       | Use case         | Converts from | Converts to |
-| --------------------------------------------------------------- | ---------------- | ------------- | ----------- |
-| [Inkscape](https://inkscape.org/)                               | Vector images    | 7             | 17          |
-| [libjxl](https://github.com/libjxl/libjxl)                      | JPEG XL          | 11            | 11          |
-| [resvg](https://github.com/RazrFalcon/resvg)                    | SVG              | 1             | 1           |
-| [Vips](https://github.com/libvips/libvips)                      | Images           | 45            | 23          |
-| [libheif](https://github.com/strukturag/libheif)                | HEIF             | 2             | 4           |
-| [XeLaTeX](https://tug.org/xetex/)                               | LaTeX            | 1             | 1           |
-| [Calibre](https://calibre-ebook.com/)                           | E-books          | 26            | 19          |
-| [LibreOffice](https://www.libreoffice.org/)                     | Documents        | 41            | 22          |
-| [Oxi](https://github.com/Ryujiyasu/oxi)                         | Word documents   | 3             | 2           |
-| [Dasel](https://github.com/TomWright/dasel)                     | Data Files       | 5             | 4           |
-| [DjVuLibre](https://djvu.sourceforge.net/)                      | Documents        | 2             | 2           |
-| [Pandoc](https://pandoc.org/)                                   | Documents        | 43            | 65          |
-| [msgconvert](https://github.com/mvz/email-outlook-message-perl) | Outlook          | 1             | 1           |
-| VCF to CSV                                                      | Contacts         | 1             | 1           |
-| [dvisvgm](https://dvisvgm.de/)                                  | Vector images    | 4             | 2           |
-| [ImageMagick](https://imagemagick.org/)                         | Images           | 245           | 183         |
-| [GraphicsMagick](http://www.graphicsmagick.org/)                | Images           | 167           | 130         |
-| [Assimp](https://github.com/assimp/assimp)                      | 3D Assets        | 77            | 23          |
-| [FFmpeg](https://ffmpeg.org/)                                   | Video            | ~472          | ~199        |
-| [Potrace](https://potrace.sourceforge.net/)                     | Raster to vector | 4             | 11          |
-| [VTracer](https://github.com/visioncortex/vtracer)              | Raster to vector | 8             | 1           |
-| [Markitdown](https://github.com/microsoft/markitdown)           | Documents        | 6             | 1           |
-| [pdftops](https://poppler.freedesktop.org/)                     | Documents        | 1             | 2           |
+| Converter                                                       | Use case            | Converts from | Converts to |
+| --------------------------------------------------------------- | ------------------- | ------------- | ----------- |
+| [Inkscape](https://inkscape.org/)                               | Vector images       | 7             | 17          |
+| [libjxl](https://github.com/libjxl/libjxl)                      | JPEG XL             | 11            | 11          |
+| [resvg](https://github.com/RazrFalcon/resvg)                    | SVG                 | 1             | 1           |
+| [Vips](https://github.com/libvips/libvips)                      | Images              | 45            | 23          |
+| [libheif](https://github.com/strukturag/libheif)                | HEIF                | 2             | 4           |
+| [XeLaTeX](https://tug.org/xetex/)                               | LaTeX               | 1             | 1           |
+| [Calibre](https://calibre-ebook.com/)                           | E-books             | 26            | 19          |
+| [LibreOffice](https://www.libreoffice.org/)                     | Documents           | 41            | 22          |
+| [Oxi](https://github.com/Ryujiyasu/oxi)                         | Word documents      | 3             | 2           |
+| [Dasel](https://github.com/TomWright/dasel)                     | Data Files          | 5             | 4           |
+| [DjVuLibre](https://djvu.sourceforge.net/)                      | Documents           | 2             | 2           |
+| [Pandoc](https://pandoc.org/)                                   | Documents           | 43            | 65          |
+| [msgconvert](https://github.com/mvz/email-outlook-message-perl) | Outlook             | 1             | 1           |
+| VCF to CSV                                                      | Contacts            | 1             | 1           |
+| [dvisvgm](https://dvisvgm.de/)                                  | Vector images       | 4             | 2           |
+| [ImageMagick](https://imagemagick.org/)                         | Images              | 245           | 183         |
+| [GraphicsMagick](http://www.graphicsmagick.org/)                | Images              | 167           | 130         |
+| [Assimp](https://github.com/assimp/assimp)                      | 3D Assets           | 77            | 23          |
+| [FFmpeg](https://ffmpeg.org/)                                   | Video               | ~472          | ~199        |
+| [Potrace](https://potrace.sourceforge.net/)                     | Raster to vector    | 4             | 11          |
+| [VTracer](https://github.com/visioncortex/vtracer)              | Raster to vector    | 8             | 1           |
+| [Markitdown](https://github.com/microsoft/markitdown)           | Documents           | 6             | 1           |
+| [OCRmyPDF](https://github.com/ocrmypdf/OCRmyPDF) + Tesseract    | PDF bergambar (OCR) | 1             | 2           |
+| [pdftops](https://poppler.freedesktop.org/)                     | Documents           | 1             | 2           |
 
 ## Development
 
