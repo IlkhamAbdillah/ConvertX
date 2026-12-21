@@ -136,14 +136,14 @@ describe("checkOllama", () => {
     const error = await checkOllama("http://o:11434", "qwen3.5:9b").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ConverterError);
     expect((error as Error).message).toBe(
-      "Ollama tidak bisa dihubungi di http://o:11434. Jalankan Ollama dulu.",
+      "Cannot reach Ollama at http://o:11434. Start Ollama first.",
     );
   });
 
   test("tells the user to pull a missing model, listing what is installed", async () => {
     ollamaWith("llava:latest");
     expect(checkOllama("http://o:11434", "qwen3.5:9b")).rejects.toThrow(
-      'Model "qwen3.5:9b" belum ada di Ollama. Jalankan: ollama pull qwen3.5:9b (terpasang: llava:latest)',
+      'Model "qwen3.5:9b" is not in Ollama. Run: ollama pull qwen3.5:9b (installed: llava:latest)',
     );
   });
 });
@@ -176,7 +176,7 @@ describe("summarize", () => {
     ].join("\n");
     const stderr = "[1/12] p1 text\n  vision failed on p4 (timeout); falling back to text\n";
     expect(summarize(stdout, stderr)).toBe(
-      "5 dari 12 halaman lewat vision; vision gagal (pakai teks) di hlm 4; cek ulang hlm 3, 10",
+      "5 of 12 pages via vision; vision failed (text used) on p. 4; check p. 3, 10",
     );
   });
 
@@ -192,7 +192,7 @@ describe("convert with Ollama", () => {
     const target = join(dir, "slides.md");
 
     expect(await convert("in/slides.pdf", "pdf", "markdown", target, undefined, run)).toBe(
-      "Done: 1 dari 3 halaman lewat vision",
+      "Done: 1 of 3 pages via vision",
     );
 
     expect(calls).toHaveLength(1);

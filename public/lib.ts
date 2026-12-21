@@ -87,8 +87,8 @@ export const supports = (map: TargetMap, converter: string, key: string) =>
 
 /** Readable names of the converters. */
 export const ENGINE_LABELS: Record<string, string> = {
-  rendered: "Seperti pratinjau",
-  pdfpages: "pdftoppm (semua halaman)",
+  rendered: "Same as preview",
+  pdfpages: "pdftoppm (all pages)",
   inkscape: "Inkscape",
   libjxl: "libjxl",
   resvg: "resvg",
@@ -112,7 +112,7 @@ export const ENGINE_LABELS: Record<string, string> = {
   vcf: "vcf",
   markitDown: "MarkItDown",
   pdftops: "pdftops",
-  ocr: "OCR (PDF hasil scan)",
+  ocr: "OCR (scanned PDF)",
   smart: "AI vision",
   pdfslides: "LibreOffice Impress",
 };
@@ -150,16 +150,16 @@ export function formatBytes(bytes: number): string {
 }
 
 export const STATUS_LABELS: Record<string, string> = {
-  queued: "Antre",
-  running: "Berjalan",
-  done: "Selesai",
-  partial: "Sebagian gagal",
-  failed: "Gagal",
+  queued: "Queued",
+  running: "Running",
+  done: "Done",
+  partial: "Partly failed",
+  failed: "Failed",
 };
 
 export const STAGE_LABELS: Record<string, string> = {
-  downloading: "Mengunduh",
-  processing: "Memproses",
+  downloading: "Downloading",
+  processing: "Processing",
 };
 
 /** Joins a folder label (Windows or POSIX) and a file name with the folder's own separator. */

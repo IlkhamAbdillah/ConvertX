@@ -33,7 +33,7 @@ describe("pages", () => {
 
   test.each([
     ["/", "home"],
-    ["/convert/dokumen", "workspace"],
+    ["/convert/document", "workspace"],
     ["/download", "download"],
   ])("%s loads the client and tells it which page it is", async (path, name) => {
     const body = await page(path);
@@ -44,7 +44,7 @@ describe("pages", () => {
 
   test.each([
     ["/", "home"],
-    ["/convert/gambar", "workspace"],
+    ["/convert/image", "workspace"],
     ["/download", "download"],
   ])("%s has every element its script looks up", async (path, module) => {
     const body = await page(path);

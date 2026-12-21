@@ -20,7 +20,7 @@ const previewResponse = async (
   } catch (error) {
     if (error instanceof PreviewError) return status(error.status, { error: error.message });
     console.error(`Preview of ${name} failed:`, error);
-    return status(500, { error: "Pratinjau gagal dibuat" });
+    return status(500, { error: "Preview could not be made" });
   }
 };
 
@@ -48,7 +48,7 @@ export const filesApi = ({
       "/uploads",
       ({ query, status }) => {
         if (query.category && !isCategoryId(query.category)) {
-          return status(400, { error: "Kategori tidak dikenal" });
+          return status(400, { error: "Unknown category" });
         }
         return uploads.list(
           query.category && isCategoryId(query.category) ? query.category : undefined,
@@ -59,16 +59,14 @@ export const filesApi = ({
     .delete(
       "/uploads/:id",
       async ({ params, status }) =>
-        (await uploads.remove(params.id))
-          ? { ok: true }
-          : status(404, { error: "File tidak ditemukan" }),
+        (await uploads.remove(params.id)) ? { ok: true } : status(404, { error: "File not found" }),
       { params: t.Object({ id: t.String() }) },
     )
     .get(
       "/uploads/:id/file",
       ({ params, request, status }) => {
         const upload = uploads.get(params.id);
-        if (!upload) return status(404, { error: "File tidak ditemukan" });
+        if (!upload) return status(404, { error: "File not found" });
         return serveFile(uploads.path(upload), upload.name, request);
       },
       { params: t.Object({ id: t.String() }) },
@@ -77,7 +75,7 @@ export const filesApi = ({
       "/uploads/:id/preview",
       ({ params, status }) => {
         const upload = uploads.get(params.id);
-        if (!upload) return status(404, { error: "File tidak ditemukan" });
+        if (!upload) return status(404, { error: "File not found" });
         return previewResponse(previews, uploads.path(upload), upload.name, status);
       },
       { params: t.Object({ id: t.String() }) },
@@ -86,7 +84,7 @@ export const filesApi = ({
       "/jobs/:id/files/:name",
       ({ params, request, status }) => {
         const found = jobOutput(jobs, params.id, params.name);
-        if (!found) return status(404, { error: "File tidak ditemukan" });
+        if (!found) return status(404, { error: "File not found" });
         return serveFile(found, params.name, request);
       },
       { params: t.Object({ id: t.String(), name: t.String() }) },
@@ -95,7 +93,7 @@ export const filesApi = ({
       "/jobs/:id/files/:name/preview",
       ({ params, status }) => {
         const found = jobOutput(jobs, params.id, params.name);
-        if (!found) return status(404, { error: "File tidak ditemukan" });
+        if (!found) return status(404, { error: "File not found" });
         return previewResponse(previews, found, params.name, status);
       },
       { params: t.Object({ id: t.String(), name: t.String() }) },
@@ -104,7 +102,7 @@ export const filesApi = ({
       "/previews/:key",
       ({ params, request, status }) => {
         const preview = previews.path(params.key);
-        if (!preview) return status(404, { error: "Pratinjau tidak ditemukan" });
+        if (!preview) return status(404, { error: "Preview not found" });
         return serveFile(preview.path, preview.name, request);
       },
       { params: t.Object({ key: t.String() }) },

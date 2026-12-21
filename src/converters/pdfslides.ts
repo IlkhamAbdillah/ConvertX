@@ -31,10 +31,10 @@ export function summarize(stdout: string): string {
   const parts: string[] = [];
   const embedded = fonts("EMBEDDED");
   const missing = fonts("MISSING");
-  if (embedded.length) parts.push(`font di-embed: ${embedded.join(", ")}`);
+  if (embedded.length) parts.push(`fonts embedded: ${embedded.join(", ")}`);
   if (missing.length) {
     parts.push(
-      `font tidak terpasang, pasang di Windows lalu konversi ulang: ${missing.join(", ")}`,
+      `fonts not installed, install them in Windows and convert again: ${missing.join(", ")}`,
     );
   }
   return parts.join("; ");

@@ -41,7 +41,7 @@ describe("uploads API", () => {
     );
     expect(res.status).toBe(200);
     const [notes, song] = (await res.json()) as Upload[];
-    expect(notes).toMatchObject({ name: "..notes.txt", size: 5, category: "dokumen" });
+    expect(notes).toMatchObject({ name: "..notes.txt", size: 5, category: "document" });
     expect(song).toMatchObject({ name: "song.mp3", size: 3, category: "audio" });
 
     const listed = (await (
@@ -257,7 +257,7 @@ describe("previews", () => {
     ]);
     writeFileSync(join(dir, "a.docx"), "x");
     await expect(cache.get(join(dir, "a.docx"), "a.docx")).rejects.toThrow(
-      "Pratinjau gagal dibuat",
+      "Preview could not be made",
     );
   });
 
@@ -319,7 +319,7 @@ describe("Markdown and LaTeX previews", () => {
     });
     writeFileSync(join(dir, "bad.md"), "x");
     await expect(cache.get(join(dir, "bad.md"), "bad.md")).rejects.toThrow(
-      "Markdown gagal dirender: Error: pandoc: unexpected end of input",
+      "Markdown could not be rendered: Error: pandoc: unexpected end of input",
     );
   });
 
@@ -368,7 +368,7 @@ describe("Markdown and LaTeX previews", () => {
     });
     writeFileSync(join(dir, "bab1.tex"), "Halo\n\\oops");
     await expect(cache.get(join(dir, "bab1.tex"), "bab1.tex")).rejects.toThrow(
-      "LaTeX gagal dikompilasi:\nbab1.tex:2: Undefined control sequence.",
+      "LaTeX compilation failed:\nbab1.tex:2: Undefined control sequence.",
     );
   });
 
@@ -382,7 +382,7 @@ describe("Markdown and LaTeX previews", () => {
     });
     writeFileSync(join(dir, "paper.tex"), "\\documentclass{article}");
     await expect(cache.get(join(dir, "paper.tex"), "paper.tex")).rejects.toThrow(
-      "LaTeX gagal dikompilasi:\npaper.tex:3: Undefined control sequence.\nl.3 \\foo",
+      "LaTeX compilation failed:\npaper.tex:3: Undefined control sequence.\nl.3 \\foo",
     );
   });
 });

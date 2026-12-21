@@ -150,13 +150,13 @@ export function initWorkspace() {
       for (const id of new Set(elsewhere.map((u) => u.category))) {
         const other = CATEGORIES.find((c) => c.id === id);
         const names = elsewhere.filter((u) => u.category === id).map((u) => u.name);
-        toast(`${names.join(", ")} masuk ke kategori ${other?.label ?? id}`, "info", {
+        toast(`${names.join(", ")} went to ${other?.label ?? id}`, "info", {
           href: `/convert/${id}`,
-          label: "Buka",
+          label: "Open",
         });
       }
     } catch (error) {
-      toast(`Gagal mengunggah: ${errorText(error)}`, "error");
+      toast(`Upload failed: ${errorText(error)}`, "error");
     } finally {
       uploading = undefined;
       renderAll();
@@ -191,7 +191,9 @@ export function initWorkspace() {
   byId("clear-files").addEventListener("click", async () => {
     if (uploads.length === 0) return;
     if (
-      !confirm(`Hapus ${uploads.length} file dari daftar? File hasil konversi tidak ikut terhapus.`)
+      !confirm(
+        `Remove ${uploads.length} ${uploads.length === 1 ? "file" : "files"} from the list? Converted files are kept.`,
+      )
     )
       return;
     for (const upload of [...uploads]) await removeUpload(upload);
@@ -264,7 +266,7 @@ export function initWorkspace() {
       follow(await api<Job>(`/api/jobs/${jobId}`));
       if (isPhone()) setView("result");
     } catch (error) {
-      toast(`Konversi gagal dimulai: ${errorText(error)}`, "error");
+      toast(`Conversion could not start: ${errorText(error)}`, "error");
     }
   }
 
@@ -288,8 +290,8 @@ export function initWorkspace() {
         if (startedHere.has(next.id)) {
           const done = next.files.filter((f) => f.status === "done").length;
           if (next.status === "failed")
-            toast(next.files[0]?.message ?? next.error ?? "Gagal", "error");
-          else toast(`${done} file → ${next.target}`);
+            toast(next.files[0]?.message ?? next.error ?? "Failed", "error");
+          else toast(`${done} ${done === 1 ? "file" : "files"} → ${next.target}`);
         }
       }
       renderTree();
@@ -339,16 +341,17 @@ export function initWorkspace() {
   }
 
   const FILE_ICONS: Record<CategoryId, IconName> = {
-    dokumen: "dokumen",
-    gambar: "gambar",
+    document: "document",
+    image: "image",
     audio: "audio",
     video: "video",
     data: "data",
-    lainnya: "lainnya",
+    other: "other",
   };
 
   function renderTree() {
-    filesCount.textContent = uploads.length > 0 ? `${uploads.length} file` : "File";
+    filesCount.textContent =
+      uploads.length > 0 ? `${uploads.length} ${uploads.length === 1 ? "file" : "files"}` : "Files";
     const rows: Node[] = [];
 
     if (uploading) {
@@ -412,7 +415,7 @@ export function initWorkspace() {
               {
                 class:
                   "shrink-0 cursor-pointer rounded p-0.5 text-neutral-500 opacity-0 transition-opacity group-hover:opacity-100 hover:text-red-300 focus:opacity-100",
-                attrs: { type: "button", "aria-label": `Hapus ${upload.name}`, title: "Hapus" },
+                attrs: { type: "button", "aria-label": `Remove ${upload.name}`, title: "Remove" },
                 on: { click: () => void removeUpload(upload) },
               },
               icon("x", "size-3.5"),
@@ -444,7 +447,7 @@ export function initWorkspace() {
                           class: `flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left text-xs text-red-300 hover:bg-neutral-800/60 ${
                             shown?.jobId === job.id ? "bg-neutral-800/60" : ""
                           }`,
-                          attrs: { type: "button", title: file.message ?? "Gagal" },
+                          attrs: { type: "button", title: file.message ?? "Failed" },
                           on: { click: () => showOutput(upload.id, { jobId: job.id, name: "" }) },
                         },
                         icon("alert", "size-3.5 shrink-0"),
@@ -485,7 +488,7 @@ export function initWorkspace() {
 
     if (rows.length === 0) {
       rows.push(
-        h("li", { class: "px-2 py-6 text-center text-xs text-neutral-500" }, "Belum ada file"),
+        h("li", { class: "px-2 py-6 text-center text-xs text-neutral-500" }, "No files yet"),
       );
     }
     tree.replaceChildren(...rows);
@@ -517,7 +520,7 @@ export function initWorkspace() {
             },
             icon("upload", "size-7"),
           ),
-          "Tarik file ke sini atau klik untuk memilih",
+          "Drop files here or click to choose",
         ),
       );
       return;
@@ -543,7 +546,7 @@ export function initWorkspace() {
             href: fileUrl(upload),
             target: "_blank",
             rel: "noopener",
-            title: "Buka di tab baru",
+            title: "Open in a new tab",
           },
         },
         icon("external", "size-3.5"),
@@ -597,7 +600,7 @@ export function initWorkspace() {
           "div",
           { class: "flex items-center gap-2 p-4 text-sm text-neutral-400" },
           spinner(),
-          "Memuat format…",
+          "Loading formats…",
         ),
       );
       void loadTargets(upload);
@@ -606,7 +609,7 @@ export function initWorkspace() {
     const options = optionsFor(upload);
     if (options.length === 0) {
       picker.replaceChildren(
-        h("p", { class: "p-4 text-sm text-neutral-400" }, "Format ini belum didukung."),
+        h("p", { class: "p-4 text-sm text-neutral-400" }, "This format is not supported yet."),
       );
       return;
     }
@@ -620,9 +623,9 @@ export function initWorkspace() {
       class: "field w-full px-3 py-1.5 text-sm",
       attrs: {
         type: "search",
-        placeholder: "Cari format…",
+        placeholder: "Search formats…",
         value: otherQuery,
-        "aria-label": "Cari format",
+        "aria-label": "Search formats",
       },
     });
     const otherList = h("div", { class: "flex flex-wrap gap-1.5" });
@@ -631,7 +634,7 @@ export function initWorkspace() {
       otherList.replaceChildren(
         ...(found.length > 0
           ? found.map((o) => chip(o, chosen?.option.key === o.key))
-          : [h("p", { class: "text-sm text-neutral-500" }, "Tidak ditemukan.")]),
+          : [h("p", { class: "text-sm text-neutral-500" }, "No match.")]),
       );
     };
     search.addEventListener("input", () => {
@@ -675,7 +678,7 @@ export function initWorkspace() {
                     },
                   },
                 },
-                showOthers ? "Tutup" : `+${others.length} lainnya`,
+                showOthers ? "Close" : `+${others.length} more`,
               ),
           ),
         searching && h("div", { class: "flex flex-col gap-2" }, search, otherList),
@@ -710,7 +713,7 @@ export function initWorkspace() {
                     },
                   },
                 }),
-                `Semua file (${supported.length})`,
+                `All files (${supported.length})`,
               ),
           ),
         h(
@@ -722,8 +725,8 @@ export function initWorkspace() {
             on: { click: () => void convert() },
           },
           chosen
-            ? `Konversi ${applyAll && supported.length > 1 ? `${supported.length} file ` : ""}ke ${chosen.option.label.toUpperCase()}`
-            : "Pilih format tujuan",
+            ? `Convert ${applyAll && supported.length > 1 ? `${supported.length} files ` : ""}to ${chosen.option.label.toUpperCase()}`
+            : "Choose a target format",
         ),
       ),
     );
@@ -753,8 +756,8 @@ export function initWorkspace() {
     const empty = () => {
       if (renderedResult === "empty") return;
       renderedResult = "empty";
-      resultHead.replaceChildren(h("span", { class: "text-neutral-500" }, "Hasil"));
-      resultBody.replaceChildren(message("convert", "Hasil konversi muncul di sini"));
+      resultHead.replaceChildren(h("span", { class: "text-neutral-500" }, "Result"));
+      resultBody.replaceChildren(message("convert", "The converted file shows up here"));
     };
     if (!upload) return empty();
 
@@ -771,7 +774,7 @@ export function initWorkspace() {
       renderedResult = key;
       resultHead.replaceChildren(
         spinner("size-4 text-accent-400"),
-        h("span", { class: "text-neutral-300" }, `Mengonversi ke ${job.target}…`),
+        h("span", { class: "text-neutral-300" }, `Converting to ${job.target}…`),
         h("span", { class: "text-xs text-neutral-500" }, job.tool),
       );
       resultBody.replaceChildren(
@@ -798,7 +801,7 @@ export function initWorkspace() {
         h("span", { class: "text-xs text-neutral-500" }, job.tool),
       );
       resultBody.replaceChildren(
-        message("alert", file.message ?? job.error ?? "Konversi gagal", "text-red-300"),
+        message("alert", file.message ?? job.error ?? "Conversion failed", "text-red-300"),
       );
       return;
     }
@@ -818,7 +821,7 @@ export function initWorkspace() {
       .then((size) => {
         if (size > 0) {
           // a size change says something about media; a .md → .docx growing 60x does not
-          const media = category === "gambar" || category === "audio" || category === "video";
+          const media = category === "image" || category === "audio" || category === "video";
           sizeEl.textContent = media
             ? `${formatBytes(size)} (${sizeChange(upload.size, size)})`
             : formatBytes(size);
@@ -838,7 +841,7 @@ export function initWorkspace() {
             class: "cursor-pointer rounded p-0.5 hover:bg-neutral-800 disabled:opacity-30",
             attrs: {
               type: "button",
-              "aria-label": "Sebelumnya",
+              "aria-label": "Previous",
               ...(page === 0 ? { disabled: "" } : {}),
             },
             on: {
@@ -857,7 +860,7 @@ export function initWorkspace() {
             class: "cursor-pointer rounded p-0.5 hover:bg-neutral-800 disabled:opacity-30",
             attrs: {
               type: "button",
-              "aria-label": "Berikutnya",
+              "aria-label": "Next",
               ...(page === file.outputs.length - 1 ? { disabled: "" } : {}),
             },
             on: {
@@ -893,7 +896,7 @@ export function initWorkspace() {
             attrs: {
               type: "button",
               "data-copy": joinLabel(outputLabel, name),
-              title: "Salin path",
+              title: "Copy path",
             },
           },
           icon("copy", "size-3.5"),
@@ -902,7 +905,7 @@ export function initWorkspace() {
           "a",
           {
             class: "btn-ghost flex items-center gap-1",
-            attrs: { href: url, target: "_blank", rel: "noopener", title: "Buka di tab baru" },
+            attrs: { href: url, target: "_blank", rel: "noopener", title: "Open in a new tab" },
           },
           icon("external", "size-3.5"),
         ),
@@ -941,7 +944,7 @@ export function initWorkspace() {
       const fromHash = location.hash.slice(1);
       select(ids.has(fromHash) ? fromHash : uploads.at(-1)?.id);
     } catch (error) {
-      toast(`Gagal memuat: ${errorText(error)}`, "error");
+      toast(`Loading failed: ${errorText(error)}`, "error");
       renderAll();
     }
   })();

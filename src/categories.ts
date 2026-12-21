@@ -1,11 +1,11 @@
 // File categories of the UI. Pure (no Node APIs): the client bundles this file too.
 
-export type CategoryId = "dokumen" | "gambar" | "audio" | "video" | "data" | "lainnya";
+export type CategoryId = "document" | "image" | "audio" | "video" | "data" | "other";
 
 export type Category = {
   id: CategoryId;
   label: string;
-  /** Input extensions (lowercase, without dot). Empty for "lainnya": everything else. */
+  /** Input extensions (lowercase, without dot). Empty for "other": everything else. */
   extensions: readonly string[];
   /** Targets shown first, in this order (normalized names, see targetKey in public/lib.ts). */
   popular: readonly string[];
@@ -15,8 +15,8 @@ const words = (s: string) => s.trim().split(/\s+/);
 
 export const CATEGORIES: readonly Category[] = [
   {
-    id: "dokumen",
-    label: "Dokumen",
+    id: "document",
+    label: "Documents",
     extensions: words(`
       pdf doc docx docm dot dotx dotm odt ott fodt rtf txt md markdown html htm xhtml tex latex
       epub mobi azw3 azw4 fb2 lit lrf pdb pml rb snb tcr htlz chm djvu djv cbz cbr cbt cba cb7
@@ -27,8 +27,8 @@ export const CATEGORIES: readonly Category[] = [
     popular: words("pdf docx odt markdown html txt rtf epub pptx xlsx png jpeg"),
   },
   {
-    id: "gambar",
-    label: "Gambar",
+    id: "image",
+    label: "Images",
     extensions: words(`
       png jpg jpeg jfif webp gif bmp tif tiff heic heif hif avif avci jxl svg svgz ico cur psd psb
       xcf raw cr2 cr3 crw nef nrw arw srf sr2 dng orf raf rw2 pef x3f erf kdc mrw 3fr exr hdr tga
@@ -61,8 +61,8 @@ export const CATEGORIES: readonly Category[] = [
     popular: words("json yaml toml csv xml xlsx markdown"),
   },
   {
-    id: "lainnya",
-    label: "Lainnya",
+    id: "other",
+    label: "Other",
     extensions: [],
     popular: words("obj stl glb gltf fbx eml csv srt vtt"),
   },
@@ -86,7 +86,7 @@ export function extensionOf(fileName: string): string {
 }
 
 export const categoryOf = (fileName: string): CategoryId =>
-  byExtension.get(extensionOf(fileName)) ?? "lainnya";
+  byExtension.get(extensionOf(fileName)) ?? "other";
 
 const OFFICE = new Set(
   words(`
@@ -110,7 +110,7 @@ export function preferredEngines(fileName: string): string[] {
   if (OFFICE.has(ext)) return ["libreoffice"];
   if (EBOOK.has(ext)) return ["calibre"];
   switch (categoryOf(fileName)) {
-    case "gambar":
+    case "image":
       return ["vips", "imagemagick"];
     case "audio":
     case "video":

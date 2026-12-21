@@ -6,10 +6,10 @@ import { Icon, TopBar } from "../components/ui";
 import { CONVERT_OUTPUT_LABEL } from "../helpers/env";
 
 const VIEWS: { id: string; label: string; mobileOnly?: boolean }[] = [
-  { id: "files", label: "File", mobileOnly: true },
-  { id: "source", label: "Sumber" },
-  { id: "both", label: "Keduanya" },
-  { id: "result", label: "Hasil" },
+  { id: "files", label: "Files", mobileOnly: true },
+  { id: "source", label: "Source" },
+  { id: "both", label: "Both" },
+  { id: "result", label: "Result" },
 ];
 
 const paneHead = `
@@ -37,7 +37,7 @@ export const workspace = new Elysia().get(
             <div
               id="view-toggle"
               role="group"
-              aria-label="Tampilan"
+              aria-label="View"
               class="
                 flex shrink-0 gap-0.5 rounded-lg border border-neutral-800 bg-neutral-900 p-0.5
               "
@@ -73,7 +73,7 @@ export const workspace = new Elysia().get(
               title={CONVERT_OUTPUT_LABEL}
             >
               <Icon name="folder" class="size-4 text-accent-400" />
-              Salin folder hasil
+              Copy output folder
             </button>
           </TopBar>
 
@@ -81,7 +81,7 @@ export const workspace = new Elysia().get(
             <aside id="pane-files" class="flex min-h-0 flex-col border-r border-neutral-800">
               <div class={paneHead}>
                 <span id="files-count" class="font-medium text-neutral-300">
-                  File
+                  Files
                 </span>
                 <label
                   class={`
@@ -91,7 +91,7 @@ export const workspace = new Elysia().get(
                   `}
                 >
                   <Icon name="plus" class="size-3.5" />
-                  Tambah
+                  Add
                   <input
                     id="ws-input"
                     type="file"
@@ -110,7 +110,7 @@ export const workspace = new Elysia().get(
               />
               <div class="border-t border-neutral-800 p-2">
                 <button type="button" id="clear-files" class="w-full btn-ghost">
-                  Hapus semua file
+                  Remove all files
                 </button>
               </div>
             </aside>
@@ -128,7 +128,7 @@ export const workspace = new Elysia().get(
               `}
               role="separator"
               aria-orientation="vertical"
-              title="Geser untuk mengubah lebar"
+              title="Drag to resize"
             />
 
             <section id="pane-result" class="flex min-h-0 min-w-0 flex-col">
@@ -153,7 +153,7 @@ export const workspace = new Elysia().get(
             `}
           >
             <Icon name="upload" class="size-10" />
-            <span class="text-lg">Lepaskan untuk menambahkan</span>
+            <span class="text-lg">Drop to add</span>
           </div>
         </div>
       </BaseHtml>

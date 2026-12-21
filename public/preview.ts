@@ -17,7 +17,7 @@ export type PreviewInfo = { width?: number; height?: number };
 export type PreviewOptions = {
   onInfo?: (info: PreviewInfo) => void;
   /**
-   * Where to put the "Tampilan | Kode" switch for Markdown, LaTeX and HTML (the pane's header).
+   * Where to put the "Preview | Code" switch for Markdown, LaTeX and HTML (the pane's header).
    * Without it they are shown rendered, without a switch.
    */
   tools?: HTMLElement;
@@ -53,7 +53,7 @@ export function renderPreview(
 
   const showSource = () => {
     const show = begin();
-    show(loading("Memuat…"));
+    show(loading("Loading…"));
     void fetchText(source.fileUrl)
       .then(({ text, cut }) => show(codeView(text, cut)))
       .catch((error: unknown) => show(message("alert", errorText(error))));
@@ -77,7 +77,7 @@ export function renderPreview(
         show(
           renderedPreview(source.name)
             ? message("alert", errorText(error), "text-red-300")
-            : message("lainnya", errorText(error)),
+            : message("other", errorText(error)),
         ),
       );
   };
@@ -86,11 +86,11 @@ export function renderPreview(
   const kind = nativePreview(source.name);
   if (rendered || kind === "html") {
     const showRendered = () => {
-      if (rendered === "markdown") showServerPreview("Merender Markdown…");
-      else if (rendered === "latex") showServerPreview("Mengompilasi LaTeX…");
+      if (rendered === "markdown") showServerPreview("Rendering Markdown…");
+      else if (rendered === "latex") showServerPreview("Compiling LaTeX…");
       else {
         const show = begin();
-        show(loading("Memuat…"));
+        show(loading("Loading…"));
         void fetchText(source.fileUrl)
           .then(({ text }) => show(htmlFrame(text, source.name)))
           .catch((error: unknown) => show(message("alert", errorText(error))));
@@ -120,12 +120,12 @@ export function renderPreview(
       showSource();
       return;
     default:
-      showServerPreview("Menyiapkan pratinjau…");
+      showServerPreview("Preparing preview…");
   }
 }
 
 /**
- * "Tampilan | Kode": the rendered document or its source. The choice is remembered per pane and
+ * "Preview | Code": the rendered document or its source. The choice is remembered per pane and
  * format, so e.g. the middle pane can stay on the Markdown source while the right one renders it.
  */
 function viewSwitch(
@@ -152,14 +152,14 @@ function viewSwitch(
           },
         },
       },
-      value === "rendered" ? "Tampilan" : "Kode",
+      value === "rendered" ? "Preview" : "Code",
     ),
   );
   const group = h(
     "span",
     {
       class: "flex shrink-0 gap-0.5 rounded-md border border-neutral-800 bg-neutral-900 p-0.5",
-      attrs: { role: "group", "aria-label": "Tampilan" },
+      attrs: { role: "group", "aria-label": "View" },
     },
     ...buttons,
   );
@@ -196,7 +196,7 @@ function imageView(url: string, onInfo?: (info: PreviewInfo) => void) {
     onInfo?.({ width, height });
   });
   img.addEventListener("error", () =>
-    img.replaceWith(message("gambar", "Browser tidak bisa menampilkan gambar ini")),
+    img.replaceWith(message("image", "The browser cannot show this image")),
   );
   return h("div", { class: `${fill} checkerboard flex items-center justify-center p-6` }, img);
 }
@@ -227,7 +227,7 @@ function videoView(url: string) {
     attrs: { src: url, controls: "", preload: "metadata" },
   });
   video.addEventListener("error", () =>
-    video.replaceWith(message("video", "Browser tidak bisa memutar video ini")),
+    video.replaceWith(message("video", "The browser cannot play this video")),
   );
   return h("div", { class: `${fill} flex items-center justify-center bg-black` }, video);
 }
@@ -262,7 +262,7 @@ function codeView(text: string, cut: boolean) {
       h("pre", { class: "px-4 py-3 text-neutral-200" }, text),
     ),
     cut &&
-      h("p", { class: "px-4 pb-4 text-xs text-amber-300" }, "… (dipotong, file terlalu besar)"),
+      h("p", { class: "px-4 pb-4 text-xs text-amber-300" }, "… (cut off, the file is too large)"),
   );
 }
 

@@ -50,9 +50,9 @@ export function previewPlan(fileName: string): PreviewPlan | undefined {
   }
   const category = categoryOf(fileName);
   const plan =
-    category === "dokumen"
+    category === "document"
       ? { kind: "pdf" as const, convertTo: "pdf", order: PDF_PREVIEWERS }
-      : category === "gambar"
+      : category === "image"
         ? { kind: "image" as const, convertTo: "png", order: IMAGE_PREVIEWERS }
         : undefined;
   if (!plan) return undefined;
@@ -90,9 +90,9 @@ export class PreviewCache {
 
   async get(sourcePath: string, fileName: string): Promise<Preview> {
     const plan = previewPlan(fileName);
-    if (!plan) throw new PreviewError("Pratinjau tidak tersedia untuk format ini");
+    if (!plan) throw new PreviewError("No preview for this format");
     const info = await stat(sourcePath).catch(() => undefined);
-    if (!info) throw new PreviewError("File tidak ditemukan");
+    if (!info) throw new PreviewError("File not found");
 
     const key = createHash("sha1")
       .update(
@@ -144,7 +144,7 @@ export class PreviewCache {
     const name = result?.outputs[0];
     if (!name) {
       await rm(outDir, { recursive: true, force: true });
-      throw new PreviewError(`Pratinjau gagal dibuat (${plan.converter})`, 422);
+      throw new PreviewError(`Preview could not be made (${plan.converter})`, 422);
     }
     return this.keep({ kind: plan.kind, key, name });
   }

@@ -14,19 +14,19 @@ import { normalizeFiletype } from "../src/helpers/normalizeFiletype";
 
 describe("categoryOf", () => {
   test.each([
-    ["Laporan.DOCX", "dokumen"],
-    ["scan.pdf", "dokumen"],
-    ["slides.pptx", "dokumen"],
-    ["buku.epub", "dokumen"],
-    ["foto.HEIC", "gambar"],
-    ["logo.svg", "gambar"],
+    ["Laporan.DOCX", "document"],
+    ["scan.pdf", "document"],
+    ["slides.pptx", "document"],
+    ["buku.epub", "document"],
+    ["foto.HEIC", "image"],
+    ["logo.svg", "image"],
     ["lagu.flac", "audio"],
     ["klip.mkv", "video"],
     ["config.yaml", "data"],
     ["tabel.csv", "data"],
-    ["model.stl", "lainnya"],
-    ["kontak.vcf", "lainnya"],
-    ["tanpa-ekstensi", "lainnya"],
+    ["model.stl", "other"],
+    ["kontak.vcf", "other"],
+    ["tanpa-ekstensi", "other"],
   ])("%p → %p", (name, category) => {
     expect(categoryOf(name)).toBe(category);
   });
@@ -41,7 +41,7 @@ describe("categoryOf", () => {
     }
   });
 
-  test("every category except 'lainnya' only lists formats some converter reads", () => {
+  test("every category except 'other' only lists formats some converter reads", () => {
     const inputs = new Set(Object.keys(getAllTargets()).flatMap((c) => getAllInputs(c)));
     for (const category of CATEGORIES) {
       for (const ext of category.extensions) {

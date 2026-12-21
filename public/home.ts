@@ -25,13 +25,13 @@ export function initHome() {
     if (files.length === 0) return;
     try {
       const added = await uploadFiles(files, (percent) => {
-        label.textContent = `Mengunggah… ${percent}%`;
+        label.textContent = `Uploading… ${percent}%`;
       });
       const first = added[0];
       if (first) location.href = `/convert/${first.category}#${first.id}`;
     } catch (error) {
       label.textContent = idleText;
-      toast(`Gagal mengunggah: ${errorText(error)}`, "error");
+      toast(`Upload failed: ${errorText(error)}`, "error");
     }
   }
 

@@ -28,7 +28,7 @@ export function initDownload() {
   async function loadVersion() {
     try {
       const { version } = await api<{ version: string | null }>("/api/ytdlp/version");
-      versionEl.textContent = version ?? "tidak terpasang";
+      versionEl.textContent = version ?? "not installed";
     } catch {
       versionEl.textContent = "?";
     }
@@ -50,14 +50,14 @@ export function initDownload() {
         output?: string;
       };
       if (!result.ok) {
-        toast(`Update gagal: ${result.output || "tanpa keterangan"}`, "error");
+        toast(`Update failed: ${result.output || "no details"}`, "error");
       } else if (result.before === result.after) {
-        toast(`yt-dlp sudah versi terbaru (${result.after ?? "?"})`);
+        toast(`yt-dlp is up to date (${result.after ?? "?"})`);
       } else {
-        toast(`yt-dlp diperbarui: ${result.before ?? "?"} → ${result.after ?? "?"}`);
+        toast(`yt-dlp updated: ${result.before ?? "?"} → ${result.after ?? "?"}`);
       }
     } catch (error) {
-      toast(`Update gagal: ${errorText(error)}`, "error");
+      toast(`Update failed: ${errorText(error)}`, "error");
     } finally {
       updateButton.disabled = false;
       updateLabel.textContent = "Update";
@@ -87,7 +87,7 @@ export function initDownload() {
         // the server ends the stream; close so EventSource does not reconnect
         source.close();
         streams.delete(next.id);
-        if (next.status === "done") toast(`Selesai: ${next.title ?? "download"}`);
+        if (next.status === "done") toast(`Done: ${next.title ?? "download"}`);
         else toast(next.error ?? STATUS_LABELS[next.status] ?? next.status, "error");
       }
     };
@@ -98,7 +98,7 @@ export function initDownload() {
   }
 
   function jobCard(job: Job): HTMLElement {
-    const time = new Date(job.createdAt).toLocaleTimeString("id-ID", {
+    const time = new Date(job.createdAt).toLocaleTimeString("en-GB", {
       hour: "2-digit",
       minute: "2-digit",
     });
@@ -116,8 +116,10 @@ export function initDownload() {
           h(
             "span",
             {},
-            `${STAGE_LABELS[job.stage ?? ""] ?? "Menyiapkan"}${
-              job.stage === "downloading" && job.target === "mp4" ? " (video & audio terpisah)" : ""
+            `${STAGE_LABELS[job.stage ?? ""] ?? "Preparing"}${
+              job.stage === "downloading" && job.target === "mp4"
+                ? " (video and audio separately)"
+                : ""
             }`,
           ),
           h("span", {}, job.progress === undefined ? "" : `${job.progress}%`),
@@ -153,7 +155,7 @@ export function initDownload() {
                     class: "btn-ghost shrink-0",
                     attrs: { type: "button", "data-copy": joinLabel(outputLabel, name) },
                   },
-                  "Salin path",
+                  "Copy path",
                 ),
               ),
             )
@@ -176,7 +178,7 @@ export function initDownload() {
             },
           },
         },
-        "Batalkan",
+        "Cancel",
       );
 
     return h(
@@ -209,7 +211,7 @@ export function initDownload() {
       progress,
       files,
       job.status === "failed" &&
-        h("p", { class: "mt-2 text-sm break-words text-red-300" }, job.error ?? "Gagal"),
+        h("p", { class: "mt-2 text-sm break-words text-red-300" }, job.error ?? "Failed"),
     );
   }
 
@@ -277,7 +279,7 @@ export function initDownload() {
       follow(await api<Job>(`/api/jobs/${jobId}`));
       urlInput.value = "";
     } catch (error) {
-      toast(`Download gagal dimulai: ${errorText(error)}`, "error");
+      toast(`Download could not start: ${errorText(error)}`, "error");
     } finally {
       downloadButton.disabled = false;
       urlInput.focus();

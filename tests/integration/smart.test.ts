@@ -26,7 +26,7 @@ test.skipIf(!process.env.SMART_IT)(
       const target = join(dir, "scan.md");
       const status = await convert(scan, "pdf", "markdown", target);
       console.log(status);
-      expect(status).toContain("1 dari 1 halaman lewat vision");
+      expect(status).toContain("1 of 1 pages via vision");
       const md = readFileSync(target, "utf8");
       console.log(md);
       expect(md).toContain("Halo Dunia");

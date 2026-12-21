@@ -154,7 +154,7 @@ export async function renderMarkdown(sourcePath: string, outPath: string, exec: 
   );
   if (!ok || !(await Bun.file(outPath).exists())) {
     const reason = stderr.trim().split("\n").at(-1);
-    throw new RenderError(`Markdown gagal dirender${reason ? `: ${reason}` : ""}`);
+    throw new RenderError(`Markdown could not be rendered${reason ? `: ${reason}` : ""}`);
   }
 }
 
@@ -199,7 +199,7 @@ export async function compileLatex(
   // name the user's file, not the copy inside the wrapper
   const errors = latexErrors(log).replaceAll(/^body\.tex:/gm, `${basename(sourcePath)}:`);
   throw new RenderError(
-    errors ? `LaTeX gagal dikompilasi:\n${errors}` : "LaTeX gagal dikompilasi (latexmk)",
+    errors ? `LaTeX compilation failed:\n${errors}` : "LaTeX compilation failed (latexmk)",
   );
 }
 
@@ -254,7 +254,7 @@ export async function markdownToLatex(
     : first;
   if (!second.ok || !(await Bun.file(outPath).exists())) {
     const reason = second.stderr.trim().split("\n").at(-1);
-    throw new RenderError(`Markdown gagal diubah ke LaTeX${reason ? `: ${reason}` : ""}`);
+    throw new RenderError(`Markdown could not be converted to LaTeX${reason ? `: ${reason}` : ""}`);
   }
 }
 
@@ -271,6 +271,6 @@ export async function printHtml(htmlPath: string, pdfPath: string, exec: Run = r
   });
   if (!ok || !(await Bun.file(pdfPath).exists())) {
     const reason = stderr.match(/^ERROR (.+)$/m)?.[1];
-    throw new RenderError(`PDF gagal dicetak${reason ? `: ${reason}` : ""}`);
+    throw new RenderError(`PDF printing failed${reason ? `: ${reason}` : ""}`);
   }
 }

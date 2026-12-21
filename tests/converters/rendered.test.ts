@@ -146,7 +146,7 @@ describe("rendered converter", () => {
     const result = convert(join(dir, "bab.tex"), "latex", "pdf", join(dir, "bab.pdf"), {}, exec);
     expect(result).rejects.toBeInstanceOf(ConverterError);
     expect(result).rejects.toThrow(
-      "LaTeX gagal dikompilasi:\nbab.tex:4: Undefined control sequence.\nl.4 \\oops",
+      "LaTeX compilation failed:\nbab.tex:4: Undefined control sequence.\nl.4 \\oops",
     );
     await result.catch(() => {});
     expect(readdirSync(dir)).toEqual(["bab.tex"]);
@@ -157,6 +157,6 @@ describe("rendered converter", () => {
     writeFileSync(join(dir, "a.md"), "x");
     expect(
       convert(join(dir, "a.md"), "markdown", "pdf", join(dir, "a.pdf"), undefined, exec),
-    ).rejects.toThrow("PDF gagal dicetak: timed out");
+    ).rejects.toThrow("PDF printing failed: timed out");
   });
 });

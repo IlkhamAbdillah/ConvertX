@@ -77,7 +77,7 @@ test("tells which fonts were embedded and which to install", async () => {
   });
 
   expect(await convert("/up/a.pdf", "pdf", "pptx", join(dir, "a.pptx"), undefined, execFile)).toBe(
-    "Done: font di-embed: Lato, Poppins SemiBold; font tidak terpasang, pasang di Windows lalu konversi ulang: Gotham Rounded",
+    "Done: fonts embedded: Lato, Poppins SemiBold; fonts not installed, install them in Windows and convert again: Gotham Rounded",
   );
 });
 

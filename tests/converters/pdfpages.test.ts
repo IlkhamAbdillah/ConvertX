@@ -73,7 +73,7 @@ describe("convert", () => {
     const target = join(dir, "doc.png");
 
     expect(await convert("in/doc.pdf", "pdf", "png", target, undefined, execFile)).toBe(
-      "Done: 12 halaman",
+      "Done: 12 pages",
     );
 
     expect(calls[0]).toEqual(["-png", "-r", "150", "in/doc.pdf", join(`${target}.pages`, "p")]);

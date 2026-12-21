@@ -65,7 +65,7 @@ export async function convert(
     for (const [i, page] of pages.entries()) {
       await rename(path.join(pagesDir, page), path.join(dir, `${name}-${i + 1}${ext}`));
     }
-    return pages.length ? `Done: ${pages.length} halaman` : "Done";
+    return pages.length ? `Done: ${pages.length} ${pages.length === 1 ? "page" : "pages"}` : "Done";
   } finally {
     await rm(pagesDir, { recursive: true, force: true });
   }

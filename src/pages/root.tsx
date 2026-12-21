@@ -7,12 +7,12 @@ import type { IconName } from "../icons";
 
 /** Formats shown on the category cards. */
 const SAMPLES: Record<CategoryId, string[]> = {
-  dokumen: ["pdf", "docx", "pptx", "xlsx", "epub", "md"],
-  gambar: ["png", "jpg", "webp", "heic", "svg", "gif"],
+  document: ["pdf", "docx", "pptx", "xlsx", "epub", "md"],
+  image: ["png", "jpg", "webp", "heic", "svg", "gif"],
   audio: ["mp3", "wav", "flac", "m4a", "ogg"],
   video: ["mp4", "mkv", "mov", "webm", "avi"],
   data: ["json", "yaml", "toml", "csv", "xml"],
-  lainnya: ["obj", "stl", "vcf", "msg", "srt"],
+  other: ["obj", "stl", "vcf", "msg", "srt"],
 };
 
 const CategoryCard = ({
@@ -110,7 +110,7 @@ export const root = new Elysia().get("/", () => (
           <Icon name="upload" class="size-6" />
         </span>
         <span id="home-drop-label" class="text-neutral-200">
-          Tarik file ke sini atau klik untuk memilih
+          Drop files here or click to choose
         </span>
         <input id="home-input" type="file" multiple class="sr-only" />
       </label>
@@ -134,7 +134,7 @@ export const root = new Elysia().get("/", () => (
         <CategoryCard
           href="/download"
           icon="download"
-          label="Download dari URL"
+          label="Download from URL"
           samples={["mp3", "mp4"]}
         />
       </div>

@@ -28,12 +28,12 @@ export const Logo = ({ class: className = "size-8" }: { class?: string }) => (
 
 /** Icon tile colors per category (all within the blue theme). */
 export const CATEGORY_TINT: Record<CategoryId | "download", string> = {
-  dokumen: "bg-blue-500/15 text-blue-300",
-  gambar: "bg-sky-500/15 text-sky-300",
+  document: "bg-blue-500/15 text-blue-300",
+  image: "bg-sky-500/15 text-sky-300",
   audio: "bg-indigo-500/15 text-indigo-300",
   video: "bg-violet-500/15 text-violet-300",
   data: "bg-cyan-500/15 text-cyan-300",
-  lainnya: "bg-slate-500/20 text-slate-300",
+  other: "bg-slate-500/20 text-slate-300",
   download: "bg-blue-600/20 text-blue-200",
 };
 
@@ -51,7 +51,7 @@ export const TopBar = ({
       backdrop-blur-sm
     `}
   >
-    <a href="/" class="flex shrink-0 items-center gap-2 rounded-md pr-2" title="Beranda">
+    <a href="/" class="flex shrink-0 items-center gap-2 rounded-md pr-2" title="Home">
       <Logo class="size-7" />
       <span
         class="

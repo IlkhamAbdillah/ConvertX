@@ -266,7 +266,7 @@ describe("mainConverter", () => {
     try {
       expect(
         await mainConverter(`${uploadsDir}slides.pdf`, "pdf", "markdown", "out.md", {}, "smart"),
-      ).toBe("Failed: Ollama tidak bisa dihubungi di http://127.0.0.1:1. Jalankan Ollama dulu.");
+      ).toBe("Failed: Cannot reach Ollama at http://127.0.0.1:1. Start Ollama first.");
     } finally {
       if (before === undefined) delete process.env.OLLAMA_URL;
       else process.env.OLLAMA_URL = before;

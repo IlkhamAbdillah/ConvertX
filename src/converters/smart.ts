@@ -53,13 +53,13 @@ export async function checkOllama(url: string, model: string): Promise<void> {
     names = (body.models ?? []).map((m) => m.name ?? "");
   } catch (error) {
     console.error(`Ollama at ${url}:`, error);
-    throw new ConverterError(`Ollama tidak bisa dihubungi di ${url}. Jalankan Ollama dulu.`);
+    throw new ConverterError(`Cannot reach Ollama at ${url}. Start Ollama first.`);
   }
   const wanted = model.includes(":") ? model : `${model}:latest`;
   if (!names.includes(wanted)) {
     throw new ConverterError(
-      `Model "${model}" belum ada di Ollama. Jalankan: ollama pull ${model}` +
-        (names.length ? ` (terpasang: ${names.join(", ")})` : ""),
+      `Model "${model}" is not in Ollama. Run: ollama pull ${model}` +
+        (names.length ? ` (installed: ${names.join(", ")})` : ""),
     );
   }
 }
@@ -73,7 +73,7 @@ export async function bedrockKey(keyFile: string): Promise<string> {
     if (fromFile) return fromFile;
   }
   throw new ConverterError(
-    "Tidak ada API key Bedrock: isi AWS_BEARER_TOKEN_BEDROCK atau mount file ke BEDROCK_API_KEY_FILE.",
+    "No Bedrock API key: set AWS_BEARER_TOKEN_BEDROCK or mount a file at BEDROCK_API_KEY_FILE.",
   );
 }
 
@@ -84,13 +84,13 @@ export async function bedrockKey(keyFile: string): Promise<string> {
 export function summarize(stdout: string, stderr: string): string {
   const parts: string[] = [];
   const saved = stdout.match(/\((\d+) pages, (\d+) via vision/);
-  if (saved) parts.push(`${saved[2]} dari ${saved[1]} halaman lewat vision`);
+  if (saved) parts.push(`${saved[2]} of ${saved[1]} pages via vision`);
 
   const failed = [...stderr.matchAll(/vision failed on p(\d+)/g)].map((m) => m[1]);
-  if (failed.length) parts.push(`vision gagal (pakai teks) di hlm ${failed.join(", ")}`);
+  if (failed.length) parts.push(`vision failed (text used) on p. ${failed.join(", ")}`);
 
   const flagged = [...stdout.matchAll(/^- p(\d+) \[/gm)].map((m) => m[1]);
-  if (flagged.length) parts.push(`cek ulang hlm ${flagged.join(", ")}`);
+  if (flagged.length) parts.push(`check p. ${flagged.join(", ")}`);
 
   return parts.join("; ");
 }

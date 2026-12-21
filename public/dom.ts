@@ -95,9 +95,9 @@ export function initCopyButtons() {
     if (!button) return;
     try {
       await navigator.clipboard.writeText(button.dataset.copy ?? "");
-      toast("Path disalin");
+      toast("Path copied");
     } catch {
-      toast("Gagal menyalin", "error");
+      toast("Copy failed", "error");
     }
   });
 }
@@ -129,7 +129,7 @@ export function uploadFiles(files: File[], onProgress: (percent: number) => void
           new Error((xhr.response as { error?: string } | null)?.error ?? `HTTP ${xhr.status}`),
         );
     });
-    xhr.addEventListener("error", () => reject(new Error("Gagal mengunggah")));
+    xhr.addEventListener("error", () => reject(new Error("Upload failed")));
     xhr.send(form);
   });
 }

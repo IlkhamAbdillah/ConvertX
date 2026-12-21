@@ -19,7 +19,7 @@ export const BaseHtml = ({
   /** Extra data-* attributes of <body> for the page script. */
   data?: Record<string, string>;
 }) => (
-  <html lang="id">
+  <html lang="en">
     <head>
       <meta charset="UTF-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />

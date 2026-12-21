@@ -235,7 +235,7 @@ export const convertApi = new Elysia({ prefix: "/api" })
     ({ body, status }) => {
       const uploads = body.uploads.map((id) => uploadStore.get(id));
       if (uploads.length === 0 || uploads.some((u) => !u)) {
-        return status(404, { error: "File tidak ditemukan, unggah ulang" });
+        return status(404, { error: "File not found, upload it again" });
       }
       const checked = validateConvertRequest(
         uploads.map((u) => u!.name),

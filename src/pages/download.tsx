@@ -6,7 +6,7 @@ import { VIDEO_QUALITIES } from "../downloaders/ytdlp";
 import { DOWNLOAD_OUTPUT_LABEL } from "../helpers/env";
 
 const QUALITY_LABELS: Record<string, string> = {
-  best: "Terbaik",
+  best: "Best",
   "2160": "2160p (4K)",
   "1440": "1440p",
   "1080": "1080p",
@@ -36,7 +36,7 @@ export const download = new Elysia().get("/download", () => (
             hover:text-neutral-100
             focus:outline-none
           `}
-          aria-label="Channel update yt-dlp"
+          aria-label="yt-dlp update channel"
         >
           <option value="stable">stable</option>
           <option value="nightly">nightly</option>
@@ -118,7 +118,7 @@ export const download = new Elysia().get("/download", () => (
             <select
               id="download-quality"
               name="quality"
-              aria-label="Resolusi video"
+              aria-label="Video resolution"
               class="hidden cursor-pointer field px-3 py-2 text-sm"
             >
               {VIDEO_QUALITIES.map((quality) => (
@@ -129,7 +129,7 @@ export const download = new Elysia().get("/download", () => (
             </select>
           </div>
           <div class="flex items-center gap-2.5 rounded-lg bg-neutral-950/50 px-3 py-2 text-sm">
-            <span class="shrink-0 text-accent-400" title="Folder hasil">
+            <span class="shrink-0 text-accent-400" title="Output folder">
               <Icon name="folder" />
             </span>
             <code
@@ -140,7 +140,7 @@ export const download = new Elysia().get("/download", () => (
               {DOWNLOAD_OUTPUT_LABEL}
             </code>
             <button type="button" class="shrink-0 btn-ghost" data-copy={DOWNLOAD_OUTPUT_LABEL}>
-              Salin
+              Copy
             </button>
           </div>
           <button
@@ -151,7 +151,7 @@ export const download = new Elysia().get("/download", () => (
               disabled:cursor-wait disabled:opacity-60
             "
           >
-            Unduh
+            Download
           </button>
         </form>
       </div>
@@ -160,7 +160,7 @@ export const download = new Elysia().get("/download", () => (
         <ul id="download-jobs" class="flex flex-col gap-3" />
         <div class="mt-2 flex justify-end">
           <button type="button" id="clear-jobs" class="btn-ghost">
-            Sembunyikan yang selesai
+            Hide finished
           </button>
         </div>
       </section>

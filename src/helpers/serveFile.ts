@@ -15,7 +15,7 @@ export async function serveFile(
 ): Promise<Response> {
   const info = await stat(path).catch(() => undefined);
   if (!info?.isFile()) {
-    return Response.json({ error: "File tidak ditemukan" }, { status: 404 });
+    return Response.json({ error: "File not found" }, { status: 404 });
   }
 
   const type = contentTypeFor(fileName);
