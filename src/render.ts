@@ -69,10 +69,11 @@ hr { border: 0; border-top: 1px solid #e5e7eb; }
 </style>`;
 
 /**
- * CommonMark (+ GFM-style extensions), as GitHub and VS Code read it: in pandoc's own Markdown an
- * indented line inside a <div> becomes a code block.
+ * GitHub Flavored Markdown (CommonMark), as GitHub and VS Code read it: in pandoc's own Markdown an
+ * indented line inside a <div> becomes a code block, and pandoc's commonmark_x leaves task lists as
+ * "[x]" text. GFM already has $math$, YAML front matter, tables, task lists and footnotes.
  */
-const MARKDOWN_READER = "commonmark_x+autolink_bare_uris+tex_math_gfm";
+const MARKDOWN_READER = "gfm+definition_lists+fenced_divs";
 
 /** Token macros of pandoc's syntax highlighting (pandoc defines them only in standalone output). */
 const HIGHLIGHT_TOKENS =
