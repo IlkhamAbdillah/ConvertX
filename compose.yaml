@@ -1,26 +1,43 @@
-# This compose file is for development and testing purposes only. See README for production deployment instructions.
-
+# ConvertX personal. Start: docker compose up -d --build   Open: http://localhost:3000
 services:
   convertx:
-    pull_policy: build
     build:
       context: .
-      # dockerfile: Debian.Dockerfile
+      args:
+        # Debian mirror used while building; much faster than deb.debian.org from here.
+        # kambing.ui.ac.id was unreachable (timeout) when tested on 2026-12-20.
+        DEBIAN_MIRROR: http://kartolo.sby.datautama.net.id/debian
+    pull_policy: build
+    container_name: convertx
+    restart: unless-stopped
+    # The host's network, so the container reaches Ollama on Windows' localhost (WSL mirrored
+    # networking); a published port cannot. BIND_ADDRESS keeps ConvertX on 127.0.0.1: only this
+    # PC can open it, there is no login. Open http://127.0.0.1:3000 (or localhost).
+    network_mode: host
+    environment:
+      - BIND_ADDRESS=127.0.0.1
+      - PUID=1000
+      - PGID=1000
+      - TZ=Asia/Jakarta
+      - MAX_CONVERT_PROCESS=4
+      # how the output folders are shown in the UI
+      - CONVERT_OUTPUT_LABEL=C:\Users\ilham\OneDrive\Documents\Tools\ConvertX
+      - DOWNLOAD_OUTPUT_LABEL=C:\Users\ilham\Downloads
+      # - FFMPEG_ARGS=-hwaccel vaapi
+      # OCR (converter "ocr")
+      # - OCR_LANGUAGES=ind+eng+jpn
+      # AI vision (converter "smart"): Ollama for Windows/WSL, or bedrock:<model id>
+      - OLLAMA_URL=http://127.0.0.1:11434
+      - SMART_MODEL=qwen3.5:9b
+      # - SMART_MODEL=bedrock:apac.amazon.nova-pro-v1:0
+      - BEDROCK_REGION=ap-southeast-1
+      - BEDROCK_API_KEY_FILE=/run/secrets/bedrock-api-key
     volumes:
-      - ./data:/app/data
-    environment: # Defaults are listed below. All are optional.
-      - PUID=1000 # user ID for file permissions, defaults to 0
-      - PGID=1000 # group ID for file permissions, defaults to 0
-      - UMASK=002 # file creation mask, defaults to 002 when PUID is set
-      - ACCOUNT_REGISTRATION=true # true or false, doesn't matter for the first account (e.g. keep this to false if you only want one account)
-      - JWT_SECRET=aLongAndSecretStringUsedToSignTheJSONWebToken1234 # will use randomUUID() by default
-      - HTTP_ALLOWED=false # setting this to true is unsafe, only set this to true locally
-      - ALLOW_UNAUTHENTICATED=false # allows anyone to use the service without logging in, only set this to true locally
-      - AUTO_DELETE_EVERY_N_HOURS=1 # checks every n hours for files older then n hours and deletes them, set to 0 to disable
-      # - FFMPEG_ARGS=-hwaccel vulkan # additional arguments to pass to ffmpeg
-      # - WEBROOT=/convertx # the root path of the web interface, leave empty to disable
-      # - HIDE_HISTORY=true # hides the history tab in the web interface, defaults to false
-      - TZ=Europe/Stockholm # set your timezone, defaults to UTC
-      # - UNAUTHENTICATED_USER_SHARING=true # for use with ALLOW_UNAUTHENTICATED=true to share history with all unauthenticated users / devices
-    ports:
-      - 3000:3000
+      - /mnt/c/Users/ilham/OneDrive/Documents/Tools/ConvertX:/out/convert
+      - /mnt/c/Users/ilham/Downloads:/out/downloads
+      # Windows fonts, read-only: LibreOffice uses them and pdfslides embeds them in .pptx files
+      # (a font installed "for me only" lands in the second folder)
+      - /mnt/c/Windows/Fonts:/usr/share/fonts/windows:ro
+      - /mnt/c/Users/ilham/AppData/Local/Microsoft/Windows/Fonts:/usr/share/fonts/windows-user:ro
+      # Bedrock API key of pdf2md (only read when SMART_MODEL is bedrock:...)
+      - ${HOME}/.config/pdf2md/bedrock-api-key:/run/secrets/bedrock-api-key:ro

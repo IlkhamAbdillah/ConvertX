@@ -50,7 +50,9 @@ package-lock.json
 /Bruno
 /tsconfig.tsbuildinfo
 /public/generated.css
-/public/results.js
-/public/script.js
-/public/history.js
+/public/app.js
 /tests/integration/converters/outputs/
+
+# personal notes (not committed)
+/CLAUDE.md
+/plan.md

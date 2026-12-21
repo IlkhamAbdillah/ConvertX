@@ -1,5 +1,5 @@
 {
-  "name": "ConvertX | Self Hosted File Converter",
+  "name": "ConvertX",
   "short_name": "ConvertX",
   "icons": [
     {
@@ -13,7 +13,7 @@
       "type": "image/png"
     }
   ],
-  "theme_color": "#a5d601",
-  "background_color": "#13171f",
+  "theme_color": "#2563eb",
+  "background_color": "#0b1121",
   "display": "standalone"
 }

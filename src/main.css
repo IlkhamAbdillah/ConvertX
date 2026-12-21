@@ -5,6 +5,7 @@
 
 @theme {
   --color-contrast: var(--contrast);
+  --color-neutral-950: var(--neutral-950);
   --color-neutral-900: var(--neutral-900);
   --color-neutral-800: var(--neutral-800);
   --color-neutral-700: var(--neutral-700);
@@ -17,16 +18,97 @@
   --color-accent-600: var(--accent-600);
   --color-accent-500: var(--accent-500);
   --color-accent-400: var(--accent-400);
+  --color-accent-300: var(--accent-300);
 }
 
-@utility article {
-  @apply mx-auto mb-4 w-full max-w-4xl rounded-sm bg-neutral-800/40 px-2 py-4 sm:px-4;
+@layer base {
+  body {
+    background:
+      radial-gradient(
+        60rem 28rem at 50% -8rem,
+        oklch(from var(--accent-600) l c h / 0.22),
+        transparent
+      ),
+      var(--neutral-950);
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background: oklch(from var(--accent-500) l c h / 0.4);
+  }
+}
+
+/* Inputs, selects: one look everywhere */
+@utility field {
+  @apply rounded-lg border border-neutral-700/70 bg-neutral-950/70 text-neutral-100 placeholder-neutral-500 transition-colors focus:border-accent-500 focus:ring-2 focus:ring-accent-500/25 focus:outline-none;
 }
 
 @utility btn-primary {
-  @apply bg-accent-500 text-contrast hover:bg-accent-400 cursor-pointer rounded-sm p-2 transition-colors sm:p-4;
+  @apply cursor-pointer rounded-lg bg-accent-600 px-4 py-3 font-semibold text-contrast shadow-lg shadow-accent-600/20 transition-colors hover:bg-accent-500;
 }
 
-@utility btn-secondary {
-  @apply text-contrast cursor-pointer rounded-sm bg-neutral-400 p-2 transition-colors hover:bg-neutral-300 sm:p-4;
+@utility btn-ghost {
+  @apply cursor-pointer rounded-md px-2 py-1 text-xs text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-neutral-100;
+}
+
+/* ---------- workspace (src/pages/workspace.tsx) ---------- */
+
+/* files | source | splitter | result. public/workspace.ts sets data-view and --split. */
+#workspace {
+  display: grid;
+  grid-template-columns: var(--files-w, 16rem) minmax(0, var(--split, 1fr)) 5px minmax(0, 1fr);
+}
+#workspace[data-view="source"] {
+  grid-template-columns: var(--files-w, 16rem) minmax(0, 1fr);
+}
+#workspace[data-view="result"] {
+  grid-template-columns: var(--files-w, 16rem) minmax(0, 1fr);
+}
+#workspace[data-view="source"] :is(#splitter, #pane-result),
+#workspace[data-view="result"] :is(#splitter, #pane-source) {
+  display: none;
+}
+
+/* Phones: one pane at a time, "both" behaves as "source" */
+@media (width < 48rem) {
+  #workspace,
+  #workspace[data-view] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #workspace #splitter {
+    display: none;
+  }
+  #workspace:not([data-view="files"]) #pane-files,
+  #workspace:not([data-view="source"], [data-view="both"]) #pane-source,
+  #workspace:not([data-view="result"]) #pane-result {
+    display: none;
+  }
+  #workspace[data-view="files"] #pane-files {
+    display: flex;
+  }
+}
+
+/* checkerboard behind images, so transparency shows */
+.checkerboard {
+  background-color: var(--neutral-900);
+  background-image: conic-gradient(
+    var(--neutral-800) 25%,
+    transparent 0 50%,
+    var(--neutral-800) 0 75%,
+    transparent 0
+  );
+  background-size: 20px 20px;
+}
+
+/* indeterminate progress bar */
+@keyframes indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+.indeterminate {
+  animation: indeterminate 1.2s ease-in-out infinite;
 }
