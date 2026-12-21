@@ -34,6 +34,7 @@ import { convert as convertOxidocs, properties as propertiesOxidocs } from "./ox
 import { convert as convertPandoc, properties as propertiesPandoc } from "./pandoc";
 import { convert as convertPdftops, properties as propertiesPdftops } from "./pdftops";
 import { convert as convertPotrace, properties as propertiesPotrace } from "./potrace";
+import { convert as convertRendered, properties as propertiesRendered } from "./rendered";
 import { convert as convertresvg, properties as propertiesresvg } from "./resvg";
 import { convert as convertVcf, properties as propertiesVcf } from "./vcf";
 import { convert as convertImage, properties as propertiesImage } from "./vips";
@@ -70,6 +71,11 @@ const properties: Record<
     ) => unknown;
   }
 > = {
+  // personal addition: Markdown/LaTeX to PDF (and Markdown to HTML) looking like the preview
+  rendered: {
+    properties: propertiesRendered,
+    converter: convertRendered,
+  },
   // personal addition: every page of a PDF as an image (Inkscape and vips below only do page 1)
   pdfpages: {
     properties: propertiesPdfpages,

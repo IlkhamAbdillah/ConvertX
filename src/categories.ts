@@ -105,6 +105,8 @@ const EBOOK = new Set(
  */
 export function preferredEngines(fileName: string): string[] {
   const ext = extensionOf(fileName);
+  // the same render as the preview (src/converters/rendered.ts)
+  if (renderedPreview(fileName)) return ["rendered"];
   if (OFFICE.has(ext)) return ["libreoffice"];
   if (EBOOK.has(ext)) return ["calibre"];
   switch (categoryOf(fileName)) {
@@ -141,6 +143,16 @@ for (const [kind, exts] of Object.entries(NATIVE) as [NativePreview, string[]][]
 /** How the browser can show the file as it is, or undefined when the server has to help. */
 export const nativePreview = (fileName: string): NativePreview | undefined =>
   nativeByExtension.get(extensionOf(fileName));
+
+/** Source formats shown rendered (with a switch to the source): Markdown as HTML, LaTeX as PDF. */
+export type RenderedPreview = "markdown" | "latex";
+
+export function renderedPreview(fileName: string): RenderedPreview | undefined {
+  const ext = extensionOf(fileName);
+  if (ext === "md" || ext === "markdown") return "markdown";
+  if (ext === "tex" || ext === "latex") return "latex";
+  return undefined;
+}
 
 /** Content types for the formats a browser shows itself. Everything else is a download. */
 export function contentTypeFor(fileName: string): string | undefined {

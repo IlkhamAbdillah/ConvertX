@@ -1,0 +1,63 @@
+% Look of the Markdown preview (src/render.ts MARKDOWN_STYLE) in LaTeX
+\usepackage[a4paper,margin=18mm]{geometry}
+% the preview's fonts when installed (XeLaTeX/LuaLaTeX); pdfLaTeX keeps Latin Modern
+\ifPDFTeX\else
+  \IfFontExistsTF{Segoe UI}{\setmainfont{Segoe UI}}{}
+  \IfFontExistsTF{Consolas}{\setmonofont{Consolas}[Scale=MatchLowercase]}{}
+\fi
+\usepackage[most]{tcolorbox}
+\usepackage{titlesec}
+\definecolor{mdtext}{HTML}{1F2937}
+\definecolor{mdheading}{HTML}{111827}
+\definecolor{mdrule}{HTML}{E5E7EB}
+\definecolor{mdlink}{HTML}{2563EB}
+\definecolor{mdcodebg}{HTML}{F3F4F6}
+\definecolor{mdquotebar}{HTML}{93C5FD}
+\definecolor{mdquotetext}{HTML}{4B5563}
+\AtBeginDocument{\color{mdtext}\hypersetup{colorlinks=true,urlcolor=mdlink,linkcolor=mdlink}}
+\pagestyle{empty}\AtBeginDocument{\thispagestyle{empty}}
+\linespread{1.15}
+% left aligned without hyphenation, like the page in a browser
+\usepackage{ragged2e}
+\AtBeginDocument{\RaggedRight}
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt plus 2pt minus 1pt}
+% headings: bold, h1/h2 underlined
+\titleformat{\section}{\huge\bfseries\color{mdheading}}{}{0pt}{}[{\color{mdrule}\titlerule}]
+\titleformat{\subsection}{\LARGE\bfseries\color{mdheading}}{}{0pt}{}[{\color{mdrule}\titlerule}]
+\titleformat{\subsubsection}{\large\bfseries\color{mdheading}}{}{0pt}{}
+\titleformat{\paragraph}[hang]{\normalsize\bfseries\color{mdheading}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{12pt}{5pt}
+\titlespacing*{\subsubsection}{0pt}{10pt}{4pt}
+\titlespacing*{\paragraph}{0pt}{8pt}{3pt}
+% the title block: centered, underlined
+\makeatletter
+\renewcommand{\maketitle}{%
+  \begin{center}
+    {\huge\bfseries\color{mdheading}\@title\par}
+    \ifx\@author\@empty\else\vspace{4pt}{\large\@author\par}\fi
+    \ifx\@date\@empty\else\vspace{2pt}{\@date\par}\fi
+    \vspace{4pt}{\color{mdrule}\rule{\linewidth}{0.4pt}}
+  \end{center}}
+\makeatother
+% code: grey rounded box; inline code on grey
+\newtcolorbox{mdcode}{breakable,colback=mdcodebg,colframe=mdcodebg,boxrule=0pt,arc=4pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,before skip=6pt,after skip=6pt}
+\makeatletter
+\@ifundefined{Shaded}{\newenvironment{Shaded}{}{}}{}
+\makeatother
+\renewenvironment{Shaded}{\begin{mdcode}}{\end{mdcode}}
+\NewCommandCopy\mdplaintexttt\texttt
+\RenewDocumentCommand\texttt{m}{{\setlength{\fboxsep}{1.5pt}\colorbox{mdcodebg}{\mdplaintexttt{#1}}}}
+% quotes: blue bar on the left, grey text
+\renewenvironment{quote}{\begin{tcolorbox}[breakable,blanker,borderline west={3pt}{0pt}{mdquotebar},
+  left=10pt,colupper=mdquotetext,before skip=6pt,after skip=6pt]}{\end{tcolorbox}}
+% tables: grid, grey header row, left aligned (filter.lua writes them as mdtable)
+\usepackage{longtable,array,colortbl}
+\definecolor{mdtableline}{HTML}{D1D5DB}
+\newenvironment{mdtable}[1]{%
+  \setlength{\tabcolsep}{8pt}\renewcommand{\arraystretch}{1.5}\arrayrulecolor{mdtableline}%
+  \setlength{\LTleft}{0pt}\setlength{\LTright}{\fill}\setlength{\LTpre}{6pt}\setlength{\LTpost}{6pt}%
+  \begin{longtable}{#1}}{\end{longtable}}

@@ -87,6 +87,7 @@ export const supports = (map: TargetMap, converter: string, key: string) =>
 
 /** Readable names of the converters. */
 export const ENGINE_LABELS: Record<string, string> = {
+  rendered: "Seperti pratinjau",
   pdfpages: "pdftoppm (semua halaman)",
   inkscape: "Inkscape",
   libjxl: "libjxl",

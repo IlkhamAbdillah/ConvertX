@@ -1,7 +1,7 @@
 // Shows a file in a pane: what the browser can open itself directly, the rest through a preview the
-// server makes (PDF for documents, PNG for images).
+// server makes (PDF for documents, PNG for images, HTML for Markdown, compiled PDF for LaTeX).
 
-import { nativePreview } from "../src/categories";
+import { nativePreview, renderedPreview } from "../src/categories";
 import { api, errorText, h, icon, spinner } from "./dom";
 
 export type PreviewSource = {
@@ -13,6 +13,19 @@ export type PreviewSource = {
 };
 
 export type PreviewInfo = { width?: number; height?: number };
+
+export type PreviewOptions = {
+  onInfo?: (info: PreviewInfo) => void;
+  /**
+   * Where to put the "Tampilan | Kode" switch for Markdown, LaTeX and HTML (the pane's header).
+   * Without it they are shown rendered, without a switch.
+   */
+  tools?: HTMLElement;
+  /** Remembers the switch per pane: "source" or "result". */
+  pane?: string;
+};
+
+type ServerPreview = { kind: "pdf" | "image" | "html"; url: string };
 
 /** At most this much of a text file is shown. */
 const TEXT_LIMIT = 512 * 1024;
@@ -26,16 +39,70 @@ let renderCount = 0;
 export function renderPreview(
   container: HTMLElement,
   source: PreviewSource,
-  onInfo?: (info: PreviewInfo) => void,
+  options: PreviewOptions = {},
 ) {
-  const token = String(++renderCount);
-  container.dataset.previewToken = token;
-  const current = () => container.dataset.previewToken === token;
-  const show = (...nodes: Node[]) => {
-    if (current()) container.replaceChildren(...nodes);
+  /** A show function that only works while nothing newer was started in the container. */
+  const begin = () => {
+    const token = String(++renderCount);
+    container.dataset.previewToken = token;
+    return (...nodes: Node[]) => {
+      if (container.dataset.previewToken === token) container.replaceChildren(...nodes);
+    };
+  };
+  const { onInfo } = options;
+
+  const showSource = () => {
+    const show = begin();
+    show(loading("Memuat…"));
+    void fetchText(source.fileUrl)
+      .then(({ text, cut }) => show(codeView(text, cut)))
+      .catch((error: unknown) => show(message("alert", errorText(error))));
   };
 
+  const showServerPreview = (waiting: string) => {
+    const show = begin();
+    show(loading(waiting));
+    void api<ServerPreview>(source.previewUrl)
+      .then(async (preview) => {
+        if (preview.kind === "html") {
+          const res = await fetch(preview.url);
+          show(htmlFrame(await res.text(), source.name));
+        } else if (preview.kind === "pdf") {
+          show(pdfFrame(preview.url, source.name));
+        } else {
+          show(imageView(preview.url, onInfo));
+        }
+      })
+      .catch((error: unknown) =>
+        show(
+          renderedPreview(source.name)
+            ? message("alert", errorText(error), "text-red-300")
+            : message("lainnya", errorText(error)),
+        ),
+      );
+  };
+
+  const rendered = renderedPreview(source.name);
   const kind = nativePreview(source.name);
+  if (rendered || kind === "html") {
+    const showRendered = () => {
+      if (rendered === "markdown") showServerPreview("Merender Markdown…");
+      else if (rendered === "latex") showServerPreview("Mengompilasi LaTeX…");
+      else {
+        const show = begin();
+        show(loading("Memuat…"));
+        void fetchText(source.fileUrl)
+          .then(({ text }) => show(htmlFrame(text, source.name)))
+          .catch((error: unknown) => show(message("alert", errorText(error))));
+      }
+    };
+    viewSwitch(options, rendered ?? "html", showRendered, showSource);
+    return;
+  }
+
+  // a previous Markdown/HTML file may have left its switch in the header
+  options.tools?.replaceChildren();
+  const show = begin();
   switch (kind) {
     case "pdf":
       show(pdfFrame(source.fileUrl, source.name));
@@ -50,24 +117,59 @@ export function renderPreview(
       show(videoView(source.fileUrl));
       return;
     case "text":
-    case "html":
-      show(loading("Memuat…"));
-      void fetchText(source.fileUrl)
-        .then(({ text, cut }) => show(kind === "html" ? htmlView(text, cut) : codeView(text, cut)))
-        .catch((error: unknown) => show(message("alert", errorText(error))));
+      showSource();
       return;
     default:
-      show(loading("Menyiapkan pratinjau…"));
-      void api<{ kind: "pdf" | "image"; url: string }>(source.previewUrl)
-        .then((preview) =>
-          show(
-            preview.kind === "pdf"
-              ? pdfFrame(preview.url, source.name)
-              : imageView(preview.url, onInfo),
-          ),
-        )
-        .catch((error: unknown) => show(message("lainnya", errorText(error))));
+      showServerPreview("Menyiapkan pratinjau…");
   }
+}
+
+/**
+ * "Tampilan | Kode": the rendered document or its source. The choice is remembered per pane and
+ * format, so e.g. the middle pane can stay on the Markdown source while the right one renders it.
+ */
+function viewSwitch(
+  { tools, pane = "" }: PreviewOptions,
+  format: string,
+  showRendered: () => void,
+  showSource: () => void,
+) {
+  const storageKey = `preview-mode:${pane}:${format}`;
+  let mode = tools && localStorage.getItem(storageKey) === "source" ? "source" : "rendered";
+  const buttons = (["rendered", "source"] as const).map((value) =>
+    h(
+      "button",
+      {
+        class:
+          "cursor-pointer rounded px-2 py-0.5 text-xs text-neutral-400 transition-colors hover:text-neutral-100 aria-pressed:bg-accent-600 aria-pressed:text-contrast",
+        attrs: { type: "button", "data-mode": value },
+        on: {
+          click: () => {
+            if (mode === value) return;
+            mode = value;
+            localStorage.setItem(storageKey, mode);
+            draw();
+          },
+        },
+      },
+      value === "rendered" ? "Tampilan" : "Kode",
+    ),
+  );
+  const group = h(
+    "span",
+    {
+      class: "flex shrink-0 gap-0.5 rounded-md border border-neutral-800 bg-neutral-900 p-0.5",
+      attrs: { role: "group", "aria-label": "Tampilan" },
+    },
+    ...buttons,
+  );
+  const draw = () => {
+    for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+    if (mode === "rendered") showRendered();
+    else showSource();
+  };
+  tools?.replaceChildren(group);
+  draw();
 }
 
 const fill = "absolute inset-0";
@@ -164,31 +266,12 @@ function codeView(text: string, cut: boolean) {
   );
 }
 
-/** Rendered HTML without scripts (sandboxed srcdoc), with a switch to the source. */
-function htmlView(text: string, cut: boolean) {
-  const frame = h("iframe", {
-    class: "size-full border-0 bg-white",
-    attrs: { sandbox: "", srcdoc: text, title: "HTML" },
+/** Rendered HTML without scripts or access to this site (sandboxed srcdoc). */
+function htmlFrame(text: string, name: string) {
+  return h("iframe", {
+    class: `${fill} size-full border-0 bg-white`,
+    attrs: { sandbox: "", srcdoc: text, title: name },
   });
-  const body = h("div", { class: `${fill}` }, frame);
-  let showingCode = false;
-  const toggle = h(
-    "button",
-    {
-      class:
-        "absolute top-3 right-3 z-10 cursor-pointer rounded-md bg-neutral-900/90 px-2.5 py-1 text-xs text-neutral-200 shadow-lg hover:bg-accent-600 hover:text-contrast",
-      attrs: { type: "button" },
-      on: {
-        click: () => {
-          showingCode = !showingCode;
-          body.replaceChildren(showingCode ? codeView(text, cut) : frame);
-          toggle.textContent = showingCode ? "Tampilan" : "Kode";
-        },
-      },
-    },
-    "Kode",
-  );
-  return h("div", { class: fill }, body, toggle);
 }
 
 export function loading(text: string) {
@@ -211,6 +294,15 @@ export function message(name: Parameters<typeof icon>[0], text: string, tone = "
       { class: "flex size-14 items-center justify-center rounded-2xl bg-neutral-800/70" },
       icon(name, "size-6"),
     ),
-    h("p", { class: "max-w-sm break-words" }, text),
+    text.includes("\n")
+      ? h(
+          "pre",
+          {
+            class:
+              "max-h-[60%] w-full max-w-2xl overflow-auto rounded-lg bg-neutral-950/80 p-4 text-left font-mono text-xs leading-5 whitespace-pre-wrap",
+          },
+          text,
+        )
+      : h("p", { class: "max-w-sm break-words" }, text),
   );
 }

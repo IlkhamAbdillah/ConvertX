@@ -524,6 +524,7 @@ export function initWorkspace() {
     }
 
     const dims = h("span", { class: "shrink-0 text-xs text-neutral-500" });
+    const sourceTools = h("span", { class: "ml-auto flex shrink-0 items-center" });
     sourceHead.replaceChildren(
       h("span", { class: "text-accent-400" }, icon(FILE_ICONS[category])),
       h(
@@ -533,10 +534,11 @@ export function initWorkspace() {
       ),
       h("span", { class: "shrink-0 text-xs text-neutral-500" }, formatBytes(upload.size)),
       dims,
+      sourceTools,
       h(
         "a",
         {
-          class: "btn-ghost ml-auto flex shrink-0 items-center gap-1",
+          class: "btn-ghost flex shrink-0 items-center gap-1",
           attrs: {
             href: fileUrl(upload),
             target: "_blank",
@@ -554,8 +556,12 @@ export function initWorkspace() {
         fileUrl: fileUrl(upload),
         previewUrl: `/api/uploads/${upload.id}/preview`,
       },
-      ({ width, height }) => {
-        if (width && height) dims.textContent = `${width}×${height}`;
+      {
+        tools: sourceTools,
+        pane: "source",
+        onInfo: ({ width, height }) => {
+          if (width && height) dims.textContent = `${width}×${height}`;
+        },
       },
     );
   }
@@ -865,6 +871,7 @@ export function initWorkspace() {
         ),
       );
 
+    const resultTools = h("span", { class: "ml-auto flex shrink-0 items-center" });
     resultHead.replaceChildren(
       h("span", { class: "text-emerald-400" }, icon("check")),
       h(
@@ -875,9 +882,10 @@ export function initWorkspace() {
       ...(pager ? [pager] : []),
       sizeEl,
       dims,
+      resultTools,
       h(
         "span",
-        { class: "ml-auto flex shrink-0 items-center gap-0.5" },
+        { class: "flex shrink-0 items-center gap-0.5" },
         h(
           "button",
           {
@@ -904,8 +912,12 @@ export function initWorkspace() {
     renderPreview(
       resultBody,
       { name, fileUrl: url, previewUrl: `${url}/preview` },
-      ({ width, height }) => {
-        if (width && height) dims.textContent = `${width}×${height}`;
+      {
+        tools: resultTools,
+        pane: "result",
+        onInfo: ({ width, height }) => {
+          if (width && height) dims.textContent = `${width}×${height}`;
+        },
       },
     );
   }

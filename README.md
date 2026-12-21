@@ -15,7 +15,10 @@ pengguna**, tanpa login dan tanpa database, yang
 Halaman awal berisi kategori (Dokumen, Gambar, Audio, Video, Data, Lainnya, Download dari URL).
 Tiap kategori membuka workspace tiga panel: daftar file di kiri, pratinjau file asli di tengah,
 pilihan format dan pratinjau hasil di kanan. Format yang tidak bisa dibuka browser (Word, PowerPoint,
-e-book, HEIC, RAW, …) dipratinjau lewat PDF/PNG buatan server. File yang diunggah disimpan sementara
+e-book, HEIC, RAW, …) dipratinjau lewat PDF/PNG buatan server. Markdown dirender (pandoc, rumus
+ikut tampil) dan LaTeX dikompilasi ke PDF (XeLaTeX, error ditampilkan per baris); tombol
+**Tampilan | Kode** menukar dengan sumbernya. Konversi Markdown ke PDF/HTML/LaTeX dan LaTeX ke PDF memakai
+render yang sama (engine **Seperti pratinjau**), jadi hasilnya sama dengan pratinjau. File yang diunggah disimpan sementara
 di server (sampai dihapus, 24 jam, atau restart) supaya bisa dikonversi berkali-kali.
 
 Hasil tidak pernah menimpa file yang sudah ada: nama yang sudah dipakai menjadi `nama (1).ext`.

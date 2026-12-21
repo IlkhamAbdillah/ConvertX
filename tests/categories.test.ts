@@ -7,6 +7,7 @@ import {
   extensionOf,
   nativePreview,
   preferredEngines,
+  renderedPreview,
 } from "../src/categories";
 import { getAllInputs, getAllTargets } from "../src/converters/main";
 import { normalizeFiletype } from "../src/helpers/normalizeFiletype";
@@ -84,11 +85,25 @@ describe("preferredEngines", () => {
   test.each([
     ["a.docx", ["libreoffice"]],
     ["a.epub", ["calibre"]],
+    ["catatan.md", ["rendered"]],
+    ["makalah.tex", ["rendered"]],
     ["a.mp4", ["ffmpeg"]],
     ["a.wav", ["ffmpeg"]],
     ["a.png", ["vips", "imagemagick"]],
     ["a.pdf", []],
   ])("%p → %p", (name, engines) => {
     expect(preferredEngines(name)).toEqual(engines);
+  });
+});
+
+describe("renderedPreview", () => {
+  test.each([
+    ["a.md", "markdown"],
+    ["a.MARKDOWN", "markdown"],
+    ["a.tex", "latex"],
+    ["a.latex", "latex"],
+    ["a.txt", undefined],
+  ])("%p → %p", (name, kind) => {
+    expect(renderedPreview(name)).toBe(kind as never);
   });
 });

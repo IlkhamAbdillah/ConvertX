@@ -12,6 +12,7 @@ import type { handleConvert } from "../../src/converters/main";
 import { parseRange } from "../../src/helpers/serveFile";
 import { type Job, JobStore } from "../../src/jobs";
 import { PreviewCache, previewPlan } from "../../src/preview";
+import { latexErrors, type Run } from "../../src/render";
 import { type Upload, UploadStore } from "../../src/uploads";
 
 const root = mkdtempSync(join(tmpdir(), "convertx-files-"));
@@ -204,6 +205,8 @@ describe("previews", () => {
     expect(previewPlan("a.azw3")).toEqual({ kind: "pdf", convertTo: "pdf", converter: "calibre" });
     expect(previewPlan("a.heic")).toEqual({ kind: "image", convertTo: "png", converter: "vips" });
     expect(previewPlan("a.cr2")?.converter).toBe("imagemagick");
+    expect(previewPlan("notes.md")).toEqual({ kind: "html", tool: "pandoc" });
+    expect(previewPlan("paper.tex")).toEqual({ kind: "pdf", tool: "latexmk" });
     expect(previewPlan("a.mp3")).toBeUndefined();
     expect(previewPlan("a.stl")).toBeUndefined();
   });
@@ -269,6 +272,136 @@ describe("previews", () => {
     const file = await app.handle(new Request(`http://localhost${preview.url}`));
     expect(file.headers.get("content-type")).toBe("application/pdf");
     expect(await file.text()).toBe("%PDF");
+  });
+});
+
+describe("Markdown and LaTeX previews", () => {
+  /** Fake pandoc/latexmk: records the call, then writes what the real tool would. */
+  const setup = (behave: (command: string, args: string[]) => void | Promise<void>) => {
+    const dir = mkdtempSync(join(root, "render-"));
+    const calls: { command: string; args: string[]; cwd: string; env?: object }[] = [];
+    const exec: Run = async (command, args, { cwd, env }) => {
+      calls.push({ command, args, cwd, ...(env && { env }) });
+      try {
+        await behave(command, args);
+        return { ok: true, stderr: "" };
+      } catch (error) {
+        return { ok: false, stderr: String(error) };
+      }
+    };
+    const unused = async () => [];
+    const cache = new PreviewCache(join(dir, "previews"), 10, unused, exec);
+    return { dir, calls, cache };
+  };
+  const option = (args: string[], name: string) =>
+    args.find((a) => a.startsWith(`--${name}=`) || a.startsWith(`-${name}=`))?.split("=")[1];
+
+  test("Markdown becomes a standalone HTML page with MathML, made without file access", async () => {
+    const { dir, calls, cache } = setup((_, args) => {
+      writeFileSync(option(args, "output")!, "<html>ok</html>");
+    });
+    const source = join(dir, "notes.md");
+    writeFileSync(source, "# Hi $x^2$");
+    const preview = await cache.get(source, "notes.md");
+    expect(preview.kind).toBe("html");
+    const [call] = calls;
+    expect(call?.command).toBe("pandoc");
+    expect(call?.args).toContain("--sandbox");
+    expect(call?.args).toContain("--standalone");
+    expect(call?.args).toContain("--mathml");
+    expect(call?.args.slice(-2)).toEqual(["--", source]);
+    expect(await Bun.file(cache.path(preview.key)!.path).text()).toBe("<html>ok</html>");
+  });
+
+  test("a pandoc failure tells why", async () => {
+    const { dir, cache } = setup(() => {
+      throw new Error("pandoc: unexpected end of input");
+    });
+    writeFileSync(join(dir, "bad.md"), "x");
+    await expect(cache.get(join(dir, "bad.md"), "bad.md")).rejects.toThrow(
+      "Markdown gagal dirender: Error: pandoc: unexpected end of input",
+    );
+  });
+
+  test("LaTeX compiles next to the file, without shell escape", async () => {
+    const { dir, calls, cache } = setup((_, args) => {
+      writeFileSync(join(option(args, "output-directory")!, "paper.pdf"), "%PDF");
+    });
+    const source = join(dir, "paper.tex");
+    writeFileSync(source, "\\documentclass{article}");
+    const preview = await cache.get(source, "paper.tex");
+    expect(preview).toMatchObject({ kind: "pdf", name: "preview.pdf" });
+    expect(calls[0]).toMatchObject({ command: "latexmk", cwd: dir });
+    expect(calls[0]?.args).toContain("-latexoption=-no-shell-escape");
+    expect(calls[0]?.args).toContain("-halt-on-error");
+    expect(calls[0]?.env).toEqual({ max_print_line: "10000" });
+    expect(await Bun.file(cache.path(preview.key)!.path).text()).toBe("%PDF");
+  });
+
+  test("a LaTeX body without \\documentclass is compiled inside a wrapper document", async () => {
+    const { dir, calls, cache } = setup(async (_, args) => {
+      const out = option(args, "output-directory")!;
+      const main = args.at(-1)!;
+      expect(main).toBe(join(out, "preview.tex"));
+      const wrapper = await Bun.file(main).text();
+      expect(wrapper).toContain("\\documentclass");
+      expect(wrapper).toContain("\\providecommand{\\KeywordTok}");
+      expect(wrapper).toContain(`\\input{"${join(out, "body.tex")}"}`);
+      expect(await Bun.file(join(out, "body.tex")).text()).toBe("\\section{Hi}");
+      writeFileSync(join(out, "body.pdf"), "x");
+      writeFileSync(join(out, "preview.pdf"), "%PDF");
+    });
+    const source = join(dir, "100% #1.tex");
+    writeFileSync(source, "\\section{Hi}");
+    const preview = await cache.get(source, "100% #1.tex");
+    expect(preview.kind).toBe("pdf");
+    expect(calls).toHaveLength(1);
+  });
+
+  test("errors in a wrapped body name the user's file", async () => {
+    const { dir, cache } = setup((_, args) => {
+      writeFileSync(
+        join(option(args, "output-directory")!, "preview.log"),
+        "./body.tex:2: Undefined control sequence.\nl.2 \\oops\n",
+      );
+      throw new Error("exit 12");
+    });
+    writeFileSync(join(dir, "bab1.tex"), "Halo\n\\oops");
+    await expect(cache.get(join(dir, "bab1.tex"), "bab1.tex")).rejects.toThrow(
+      "LaTeX gagal dikompilasi:\nbab1.tex:2: Undefined control sequence.",
+    );
+  });
+
+  test("a LaTeX error shows the lines from the log", async () => {
+    const { dir, cache } = setup((_, args) => {
+      writeFileSync(
+        join(option(args, "output-directory")!, "paper.log"),
+        "This is XeTeX\n./paper.tex:3: Undefined control sequence.\nl.3 \\foo\n",
+      );
+      throw new Error("exit 12");
+    });
+    writeFileSync(join(dir, "paper.tex"), "\\documentclass{article}");
+    await expect(cache.get(join(dir, "paper.tex"), "paper.tex")).rejects.toThrow(
+      "LaTeX gagal dikompilasi:\npaper.tex:3: Undefined control sequence.\nl.3 \\foo",
+    );
+  });
+});
+
+describe("latexErrors", () => {
+  test("picks file:line errors and '!' errors with their context", () => {
+    const log = [
+      "(./doc.tex",
+      "/work/upload/doc.tex:12: Missing $ inserted.",
+      "<inserted text>",
+      "l.12 a_b",
+      "! Emergency stop.",
+      "No pages of output.",
+    ].join("\n");
+    expect(latexErrors(log)).toBe("doc.tex:12: Missing $ inserted.\nl.12 a_b\n! Emergency stop.");
+  });
+
+  test("is empty for a clean log", () => {
+    expect(latexErrors("This is XeTeX\nOutput written on doc.pdf")).toBe("");
   });
 });
 

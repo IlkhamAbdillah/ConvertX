@@ -12,13 +12,13 @@ const previewResponse = async (
   cache: PreviewCache,
   path: string,
   name: string,
-  status: (code: 404 | 415 | 500, body: { error: string }) => unknown,
+  status: (code: 404 | 415 | 422 | 500, body: { error: string }) => unknown,
 ) => {
   try {
     const preview = await cache.get(path, name);
     return { kind: preview.kind, url: `/api/previews/${preview.key}` };
   } catch (error) {
-    if (error instanceof PreviewError) return status(415, { error: error.message });
+    if (error instanceof PreviewError) return status(error.status, { error: error.message });
     console.error(`Preview of ${name} failed:`, error);
     return status(500, { error: "Pratinjau gagal dibuat" });
   }

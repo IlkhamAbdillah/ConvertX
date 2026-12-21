@@ -104,6 +104,7 @@ describe("converter registry", () => {
       "pdfslides",
       "pdftops",
       "potrace",
+      "rendered",
       "resvg",
       "smart",
       "vcf",
