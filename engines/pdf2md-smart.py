@@ -1,14 +1,10 @@
-#!/home/arona/tools/markitdown/.venv/bin/python
+#!/usr/bin/env python3
 """pdf2md-smart: text pages -> markitdown, visual pages -> Ollama vision model, merged into one tidy .md
 
 Usage: pdf2md-smart in.pdf [out.md] [--pages 1-5,9] [--dry-run] [--model qwen3.5:9b]
                           [--img-threshold 0.05] [--draw-threshold 25] [--dpi 80] [--force-vision] [--no-cache]
-
-Cloud models: --model bedrock:<model id> (e.g. bedrock:amazon.nova-pro-v1:0) sends visual pages to Amazon Bedrock
-instead of Ollama. Needs a Bedrock API key in $AWS_BEARER_TOKEN_BEDROCK or ~/.config/pdf2md/bedrock-api-key;
-region from --region, $AWS_REGION or us-east-1. Page images and their text leave this machine.
 """
-import argparse, hashlib, io, base64, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, hashlib, io, base64, re, sys, time
 from collections import Counter
 from pathlib import Path
 import pymupdf
@@ -21,8 +17,6 @@ ap.add_argument("--pages", help="e.g. 1-5,9 (1-based)")
 ap.add_argument("--dry-run", action="store_true", help="only show per-page decision")
 ap.add_argument("--model", default="qwen3.5:9b")
 ap.add_argument("--base-url", default="http://localhost:11434/v1")
-ap.add_argument("--region", default=os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "us-east-1",
-                help="AWS region for bedrock:<model>")
 ap.add_argument("--img-threshold", type=float, default=0.05, help="image area / page area to count as visual")
 ap.add_argument("--draw-threshold", type=int, default=25, help="vector drawing ops to count as visual")
 ap.add_argument("--block-threshold", type=int, default=10, help="many short scattered text boxes = text-drawn diagram")
@@ -70,40 +64,7 @@ if a.dry_run:
     sys.exit()
 
 mdconv = MarkItDown()
-BEDROCK = a.model.startswith("bedrock:")
-client = None if BEDROCK else OpenAI(base_url=a.base_url, api_key="ollama", timeout=600)
-
-def bedrock_key():
-    key = os.environ.get("AWS_BEARER_TOKEN_BEDROCK", "").strip()
-    f = Path.home() / ".config/pdf2md/bedrock-api-key"
-    if not key and f.is_file():
-        key = f.read_text().strip()
-    if not key:
-        sys.exit("No Bedrock API key: set AWS_BEARER_TOKEN_BEDROCK or put it in ~/.config/pdf2md/bedrock-api-key")
-    return key
-
-if BEDROCK:
-    BEDROCK_KEY = bedrock_key()
-    print(f"Using Amazon Bedrock ({a.model[8:]}, {a.region}): visual pages are sent to AWS", file=sys.stderr)
-
-def bedrock_converse(text, png):
-    """Bedrock Converse API with an API key (bearer token); retries when throttled."""
-    url = f"https://bedrock-runtime.{a.region}.amazonaws.com/model/{urllib.parse.quote(a.model[8:], safe='')}/converse"
-    body = json.dumps({"messages": [{"role": "user", "content": [
-        {"image": {"format": "png", "source": {"bytes": base64.b64encode(png).decode()}}}, {"text": text}]}],
-        "inferenceConfig": {"temperature": 0.1, "maxTokens": 5000}}).encode()
-    for attempt in range(5):
-        req = urllib.request.Request(url, data=body, method="POST", headers={
-            "content-type": "application/json", "authorization": "Bearer " + BEDROCK_KEY})
-        try:
-            with urllib.request.urlopen(req, timeout=300) as r:
-                out = json.load(r)
-            return "".join(c.get("text", "") for c in out["output"]["message"]["content"])
-        except urllib.error.HTTPError as e:
-            msg = e.read().decode(errors="replace")[:300]
-            if e.code in (429, 503) and attempt < 4:
-                time.sleep(2 ** attempt * 3); continue
-            raise RuntimeError(f"Bedrock HTTP {e.code}: {msg}") from None
+client = OpenAI(base_url=a.base_url, api_key="ollama", timeout=600)
 
 def text_md(i):
     one = pymupdf.open(); one.insert_pdf(doc, from_page=i, to_page=i)
@@ -125,8 +86,6 @@ cache.mkdir(parents=True, exist_ok=True)
 def vision_md(i, text_hint):
     png = doc[i].get_pixmap(dpi=a.dpi).tobytes("png")
     hint = f"\nThe PDF text layer for this page (use it for exact wording, it may be incomplete):\n{text_hint}" if text_hint else ""
-    if BEDROCK:
-        return clean_answer(bedrock_converse(PROMPT.format(hint=hint), png))
     b64 = base64.b64encode(png).decode()
     # reasoning_effort="none" turns thinking off (qwen3.5:9b: ~7s instead of ~4min per page); other models ignore it
     r = client.chat.completions.create(model=a.model, temperature=0.1, reasoning_effort="none", messages=[{"role": "user", "content": [

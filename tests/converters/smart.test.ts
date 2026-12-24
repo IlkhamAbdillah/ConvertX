@@ -6,7 +6,6 @@ import { join } from "node:path";
 
 import { ConverterError } from "../../src/converters/errors";
 import {
-  bedrockKey,
   checkOllama,
   convert,
   properties,
@@ -21,15 +20,7 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-const ENV = [
-  "SMART_MODEL",
-  "OLLAMA_URL",
-  "SMART_PYTHON",
-  "SMART_ENGINE",
-  "BEDROCK_REGION",
-  "BEDROCK_API_KEY_FILE",
-  "AWS_BEARER_TOKEN_BEDROCK",
-];
+const ENV = ["SMART_MODEL", "OLLAMA_URL", "SMART_PYTHON", "SMART_ENGINE"];
 const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
 
 let n = 0;
@@ -104,8 +95,6 @@ describe("properties and settings", () => {
       ollamaUrl: "http://127.0.0.1:11434",
       python: "/opt/pipx/venvs/markitdown/bin/python",
       script: join(process.cwd(), "engines/pdf2md-smart.py"),
-      bedrockRegion: "us-east-1",
-      bedrockKeyFile: "",
     });
   });
 
@@ -145,23 +134,6 @@ describe("checkOllama", () => {
     expect(checkOllama("http://o:11434", "qwen3.5:9b")).rejects.toThrow(
       'Model "qwen3.5:9b" is not in Ollama. Run: ollama pull qwen3.5:9b (installed: llava:latest)',
     );
-  });
-});
-
-describe("bedrockKey", () => {
-  test("from the environment", async () => {
-    process.env.AWS_BEARER_TOKEN_BEDROCK = " key-env \n";
-    expect(await bedrockKey("")).toBe("key-env");
-  });
-
-  test("from the key file", async () => {
-    const file = join(dir, "key");
-    writeFileSync(file, "key-file\n");
-    expect(await bedrockKey(file)).toBe("key-file");
-  });
-
-  test("fails with a message when there is none", async () => {
-    expect(bedrockKey(join(dir, "missing"))).rejects.toBeInstanceOf(ConverterError);
   });
 });
 
@@ -207,7 +179,6 @@ describe("convert with Ollama", () => {
       "http://127.0.0.1:11434/v1",
     ]);
     expect(calls[0]!.options.env?.HOME).toBe(`${target}.smart-home`);
-    expect(calls[0]!.options.env?.AWS_BEARER_TOKEN_BEDROCK).toBeUndefined();
     expect(readdirSync(dir)).toEqual(["slides.md"]);
   });
 
@@ -248,28 +219,5 @@ describe("convert with Ollama", () => {
     ).rejects.toMatch(/^error: Error: Command failed/);
     expect(output.errors).toContain("stderr: Traceback ...");
     expect(readdirSync(dir)).toEqual([]);
-  });
-});
-
-describe("convert with Bedrock", () => {
-  test("passes the key in the environment, never as an argument, and skips Ollama", async () => {
-    process.env.SMART_MODEL = "bedrock:apac.amazon.nova-pro-v1:0";
-    process.env.BEDROCK_REGION = "ap-southeast-1";
-    process.env.BEDROCK_API_KEY_FILE = join(dir, "key");
-    writeFileSync(join(dir, "key"), "secret-key\n");
-    const spy = ollamaWith();
-    const { run, calls } = fakeEngine();
-
-    await convert("in/a.pdf", "pdf", "markdown", join(dir, "a.md"), undefined, run);
-
-    expect(spy).not.toHaveBeenCalled();
-    expect(calls[0]!.args.slice(3)).toEqual([
-      "--model",
-      "bedrock:apac.amazon.nova-pro-v1:0",
-      "--region",
-      "ap-southeast-1",
-    ]);
-    expect(calls[0]!.options.env?.AWS_BEARER_TOKEN_BEDROCK).toBe("secret-key");
-    expect(calls[0]!.args.join(" ")).not.toContain("secret-key");
   });
 });

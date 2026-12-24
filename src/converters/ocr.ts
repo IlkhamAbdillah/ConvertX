@@ -4,7 +4,7 @@ import { readFile, rename, rm } from "node:fs/promises";
 import { ExecFileFn } from "./types";
 
 // OCR for PDFs whose text is only an image (scans, screenshots, broken fonts). Ported from the
-// `pdf2md` engine in ~/tools/pdf2md: OCR only the pages without text, read the result with
+// `pdf2md` engine (github.com/IlkhamAbdillah/pdf2md): OCR only the pages without text, read the result with
 // MarkItDown, and when the existing text layer turns out to be garbage ("(cid:N)" from a broken
 // font encoding) OCR every page instead.
 

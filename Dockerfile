@@ -70,7 +70,7 @@ RUN apt-get update && apt-get install -y \
 # Remove when patch is released
 RUN pipx runpip markitdown install --upgrade --no-cache-dir "Brotli>=1.2.1" "brotlicffi>=1.2.1.0"
 
-# OCR for image-only PDFs (the "ocr" converter, from ~/tools/pdf2md). Its own layer, so adding it
+# OCR for image-only PDFs (the "ocr" converter, from github.com/IlkhamAbdillah/pdf2md). Its own layer, so adding it
 # does not invalidate the large package layer above. Languages: Indonesian, English, Japanese.
 RUN apt-get update && apt-get install -y --no-install-recommends \
   ocrmypdf \
@@ -129,7 +129,7 @@ ENV PATH="/opt/yt-dlp:${PATH}"
 # Deno: the JavaScript runtime yt-dlp needs for YouTube
 COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
 
-# The "smart" converter: pdf2md-smart (from ~/tools/pdf2md) runs in the MarkItDown venv and needs
+# The "smart" converter: pdf2md-smart (from github.com/IlkhamAbdillah/pdf2md) runs in the MarkItDown venv and needs
 # PyMuPDF (page analysis, rendering) and the OpenAI client (Ollama's API). After the downloads above,
 # so changing it does not repeat them.
 # LibreOffice Impress: PDF to PPTX/ODP (converter "pdfslides"); upstream installs only Writer, Calc, Draw

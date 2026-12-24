@@ -39,6 +39,7 @@ import { convert as convertresvg, properties as propertiesresvg } from "./resvg"
 import { convert as convertVcf, properties as propertiesVcf } from "./vcf";
 import { convert as convertImage, properties as propertiesImage } from "./vips";
 import { convert as convertVtracer, properties as propertiesVtracer } from "./vtracer";
+import { printWordHtml } from "./wordHtml";
 import { convert as convertxelatex, properties as propertiesxelatex } from "./xelatex";
 
 // This should probably be reconstructed so that the functions are not imported instead the functions hook into this to make the converters more modular
@@ -121,7 +122,8 @@ const properties: Record<
   },
   libreoffice: {
     properties: propertiesLibreOffice,
-    converter: convertLibreOffice,
+    // personal addition: Word HTML (.doc saved as a web page) to PDF is printed by Chromium
+    converter: printWordHtml(convertLibreOffice),
   },
   oxidocs: {
     properties: propertiesOxidocs,
@@ -175,12 +177,12 @@ const properties: Record<
     properties: propertiesPdftops,
     converter: convertPdftops,
   },
-  // personal addition: OCR for image-only PDFs (from ~/tools/pdf2md)
+  // personal addition: OCR for image-only PDFs (from github.com/IlkhamAbdillah/pdf2md)
   ocr: {
     properties: propertiesOcr,
     converter: convertOcr,
   },
-  // personal addition: AI vision for slides and diagrams (pdf2md-smart from ~/tools/pdf2md)
+  // personal addition: AI vision for slides and diagrams (pdf2md-smart from github.com/IlkhamAbdillah/pdf2md)
   smart: {
     properties: propertiesSmart,
     converter: convertSmart,

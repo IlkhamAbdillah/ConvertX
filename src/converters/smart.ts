@@ -1,14 +1,13 @@
 import { execFile as execFileOriginal, type ExecFileOptions } from "node:child_process";
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 
 import { ConverterError } from "./errors";
 
 // AI vision for PDFs that are slides, diagrams, charts or screenshots. Runs the `pdf2md-smart`
-// engine from ~/tools/pdf2md (engines/pdf2md-smart.py, a copy of it): pages that are mostly text
-// go through MarkItDown, visual pages are sent as images to a vision model (Ollama on this PC, or
-// Amazon Bedrock when the model is "bedrock:<id>"). The pages are then merged into one Markdown
-// file, repeated headers/footers removed, and the result checked against the PDF's own text.
+// engine from github.com/IlkhamAbdillah/pdf2md (engines/pdf2md-smart.py, a copy of it): pages that are mostly text
+// go through MarkItDown, visual pages are sent as images to a vision model in Ollama on this PC.
+// The pages are then merged into one Markdown file, repeated headers/footers removed, and the result checked against the PDF's own text.
 
 export const properties = {
   from: {
@@ -20,13 +19,11 @@ export const properties = {
 };
 
 export const smartSettings = () => ({
-  /** Ollama model name, or "bedrock:<model id>" for Amazon Bedrock. */
+  /** Ollama vision model. */
   model: process.env.SMART_MODEL || "qwen3.5:9b",
   ollamaUrl: (process.env.OLLAMA_URL || "http://127.0.0.1:11434").replace(/\/+$/, ""),
   python: process.env.SMART_PYTHON || "/opt/pipx/venvs/markitdown/bin/python",
   script: process.env.SMART_ENGINE || path.resolve("engines/pdf2md-smart.py"),
-  bedrockRegion: process.env.BEDROCK_REGION || "us-east-1",
-  bedrockKeyFile: process.env.BEDROCK_API_KEY_FILE || "",
 });
 
 /** execFile with options; a parameter so tests can replace it. */
@@ -64,19 +61,6 @@ export async function checkOllama(url: string, model: string): Promise<void> {
   }
 }
 
-/** The Bedrock API key from $AWS_BEARER_TOKEN_BEDROCK or the file in $BEDROCK_API_KEY_FILE. */
-export async function bedrockKey(keyFile: string): Promise<string> {
-  const fromEnv = process.env.AWS_BEARER_TOKEN_BEDROCK?.trim();
-  if (fromEnv) return fromEnv;
-  if (keyFile) {
-    const fromFile = (await readFile(keyFile, "utf8").catch(() => "")).trim();
-    if (fromFile) return fromFile;
-  }
-  throw new ConverterError(
-    "No Bedrock API key: set AWS_BEARER_TOKEN_BEDROCK or mount a file at BEDROCK_API_KEY_FILE.",
-  );
-}
-
 /**
  * A short note for the job from the engine's output: how many pages went through the vision
  * model, pages where it failed, and pages the validation flagged.
@@ -104,15 +88,9 @@ export async function convert(
   run: RunFn = runOriginal,
 ): Promise<string> {
   const s = smartSettings();
-  const bedrock = s.model.startsWith("bedrock:");
+  await checkOllama(s.ollamaUrl, s.model);
 
   const env: NodeJS.ProcessEnv = { ...process.env, PYTHONUNBUFFERED: "1" };
-  if (bedrock) {
-    // env, never the command line (that is logged)
-    env.AWS_BEARER_TOKEN_BEDROCK = await bedrockKey(s.bedrockKeyFile);
-  } else {
-    await checkOllama(s.ollamaUrl, s.model);
-  }
 
   // The engine caches pages and keeps a validation report under $HOME: give it a home inside the
   // job's folder, which is removed afterwards, so nothing piles up in the container.
@@ -120,8 +98,15 @@ export async function convert(
   await mkdir(home, { recursive: true });
   env.HOME = home;
 
-  const args = [s.script, filePath, targetPath, "--model", s.model];
-  args.push(...(bedrock ? ["--region", s.bedrockRegion] : ["--base-url", `${s.ollamaUrl}/v1`]));
+  const args = [
+    s.script,
+    filePath,
+    targetPath,
+    "--model",
+    s.model,
+    "--base-url",
+    `${s.ollamaUrl}/v1`,
+  ];
 
   try {
     const { stdout, stderr } = await new Promise<{ stdout: string; stderr: string }>(
