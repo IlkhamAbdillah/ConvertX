@@ -15,8 +15,7 @@ transcripts, payslips) uploaded to a server whose owner is unknown and which may
 
 Yet almost all of those websites only wrap the same open source tools: LibreOffice, FFmpeg, Pandoc,
 ImageMagick, yt-dlp. This project runs those tools directly on your PC, inside Docker, behind one
-clean UI. Files never leave your computer (unless you choose AI vision through Amazon Bedrock), with
-no ads, no account, and no size limit.
+clean UI. Files never leave your computer, with no ads, no account, and no size limit.
 
 ## Preview
 
@@ -49,8 +48,8 @@ rendered, math included), target formats and the preview of the result on the ri
   template).
 - **OCR for image-only PDFs** (scans, screenshots, broken fonts) to Markdown or to a PDF whose text
   can be searched and copied. Indonesian, English and Japanese.
-- **AI vision for slides and diagrams**: visual pages are read by a vision model (Ollama on this PC,
-  or Amazon Bedrock) into Markdown.
+- **AI vision for slides and diagrams**: visual pages are read by a vision model (Ollama on this PC)
+  into Markdown.
 - **PDF to PowerPoint with embedded fonts**, so the slides look the same on any PC.
 - **Audio/video downloads from a URL** (yt-dlp) as MP3 or MP4 with a choice of resolution, live
   progress, cancel, and a yt-dlp update button (stable/nightly).
@@ -79,11 +78,8 @@ MarkItDown; visual pages are sent as images to a vision model that writes them a
 (`> **Figure:** …` for diagrams). Repeated headers/footers are removed and the result is checked
 against the PDF's own text.
 
-- **Ollama** (default, `SMART_MODEL=qwen3.5:9b`): Ollama must be running with that model pulled
-  (`ollama pull`). Data stays on this PC.
-- **Amazon Bedrock** (`SMART_MODEL=bedrock:apac.amazon.nova-pro-v1:0`): the API key is read from
-  `~/.config/pdf2md/bedrock-api-key`. **Page images and their text are sent to AWS**, and it costs
-  money.
+The model runs in **Ollama** on this PC (default `SMART_MODEL=qwen3.5:9b`): Ollama must be running
+with that model pulled (`ollama pull`). Data stays on this PC.
 
 ### PDF to PowerPoint
 
@@ -91,6 +87,15 @@ The **pdfslides** converter (pdf → pptx/odp) opens the PDF with LibreOffice Im
 page; text becomes editable text boxes. Fonts are embedded when they are installed in Windows
 (`compose.yaml` mounts the Windows font folders). The job note names fonts that are missing: install
 them, run `docker compose restart`, then convert again.
+
+### Word documents saved as a web page
+
+Some `.doc` files (forms from campus or office web systems, for example) are really HTML saved by
+Word. LibreOffice reads them as a web page: it ignores their paper size and margins and spaces the
+lines differently, so a one-page letter turns into two pages. These files are recognised by their
+content, and their PDF (and the workspace preview) is printed by Chromium with the paper size and
+margins from the file, the way Word shows it. Other targets (docx, odt, …) still use LibreOffice;
+for the best docx, open the file in Word and save it as `.docx`.
 
 ### yt-dlp
 
@@ -143,7 +148,7 @@ video in the link is downloaded, not a whole playlist. Only download content you
 | [pdftoppm](https://poppler.freedesktop.org/) (pdfpages)         | PDF to images, all pages    | 1             | 3           |
 | LibreOffice Impress (pdfslides), fonts embedded                 | PDF to presentation         | 1             | 2           |
 | [OCRmyPDF](https://github.com/ocrmypdf/OCRmyPDF) + Tesseract    | Image-only PDFs (OCR)       | 1             | 2           |
-| pdf2md-smart (PyMuPDF + Ollama/Bedrock)                         | Slide/diagram PDFs          | 1             | 1           |
+| pdf2md-smart (PyMuPDF + Ollama)                                 | Slide/diagram PDFs          | 1             | 1           |
 | Same as preview (Pandoc + Chromium/XeLaTeX)                     | Good-looking Markdown/LaTeX | 2             | 3           |
 | [pdftops](https://poppler.freedesktop.org/)                     | Documents                   | 1             | 2           |
 
@@ -153,7 +158,7 @@ video in the link is downloaded, not a whole playlist. Only download content you
 
 ```text
 ConvertX/
-├── compose.yaml            # container, output folders, Windows fonts, Ollama/Bedrock
+├── compose.yaml            # container, output folders, Windows fonts, Ollama
 ├── Dockerfile              # installs every converter tool
 ├── engines/                # helper scripts: html2pdf.py, md2tex/, pdf2md-smart.py, pdf2slides.py
 ├── images/                 # logo and README screenshots
@@ -221,28 +226,26 @@ The container never chowns these folders.
 <details>
 <summary><b>Environment variables</b></summary>
 
-| Name                                 | Default                                     | Description                                                          |
-| ------------------------------------ | ------------------------------------------- | -------------------------------------------------------------------- |
-| `CONVERT_OUTPUT_DIR`                 | `/out/convert` (Docker)                     | Folder for converted files                                           |
-| `DOWNLOAD_OUTPUT_DIR`                | `/out/downloads` (Docker)                   | Folder for downloads                                                 |
-| `CONVERT_OUTPUT_LABEL`               | = `CONVERT_OUTPUT_DIR`                      | Path shown in the UI (e.g. the Windows path)                         |
-| `DOWNLOAD_OUTPUT_LABEL`              | = `DOWNLOAD_OUTPUT_DIR`                     | Path shown in the UI                                                 |
-| `WORK_DIR`                           | `/tmp/convertx-work`                        | Temporary work folder (uploads, processing); cleaned after each job  |
-| `MAX_CONVERT_PROCESS`                | `0` (no limit)                              | Conversions running at the same time within one job                  |
-| `OCR_LANGUAGES`                      | `ind+eng+jpn`                               | OCR languages (Tesseract), joined with `+`                           |
-| `PDF_PAGE_DPI`                       | `150`                                       | Image resolution for PDF to PNG/JPG/TIFF (pdfpages converter)        |
-| `SMART_MODEL`                        | `qwen3.5:9b`                                | Ollama vision model, or `bedrock:<model id>` for Amazon Bedrock      |
-| `OLLAMA_URL`                         | `http://127.0.0.1:11434`                    | Ollama address                                                       |
-| `BEDROCK_REGION`                     | `us-east-1`                                 | Bedrock region                                                       |
-| `BEDROCK_API_KEY_FILE`               |                                             | File holding the Bedrock API key (or set `AWS_BEARER_TOKEN_BEDROCK`) |
-| `SMART_PYTHON` / `SMART_ENGINE`      | MarkItDown venv / `engines/pdf2md-smart.py` | Python and script of the smart engine                                |
-| `HTML2PDF_ENGINE` / `MD2TEX_DIR`     | `engines/html2pdf.py` / `engines/md2tex`    | HTML → PDF printer and md → tex files (the Same as preview engine)   |
-| `YTDLP_PATH`                         | `/opt/yt-dlp/yt-dlp`                        | Location of yt-dlp                                                   |
-| `FFMPEG_ARGS` / `FFMPEG_OUTPUT_ARGS` |                                             | Extra ffmpeg input/output arguments, e.g. `-hwaccel vaapi`           |
-| `PUID` / `PGID` / `UMASK`            | `1000` / `1000` / `002`                     | User that runs the app                                               |
-| `TZ`                                 | `Asia/Jakarta`                              | Time zone                                                            |
-| `PORT`                               | `3000`                                      | Server port                                                          |
-| `BIND_ADDRESS`                       | `0.0.0.0`                                   | Address to listen on; `compose.yaml` uses `127.0.0.1`                |
+| Name                                 | Default                                     | Description                                                         |
+| ------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------- |
+| `CONVERT_OUTPUT_DIR`                 | `/out/convert` (Docker)                     | Folder for converted files                                          |
+| `DOWNLOAD_OUTPUT_DIR`                | `/out/downloads` (Docker)                   | Folder for downloads                                                |
+| `CONVERT_OUTPUT_LABEL`               | = `CONVERT_OUTPUT_DIR`                      | Path shown in the UI (e.g. the Windows path)                        |
+| `DOWNLOAD_OUTPUT_LABEL`              | = `DOWNLOAD_OUTPUT_DIR`                     | Path shown in the UI                                                |
+| `WORK_DIR`                           | `/tmp/convertx-work`                        | Temporary work folder (uploads, processing); cleaned after each job |
+| `MAX_CONVERT_PROCESS`                | `0` (no limit)                              | Conversions running at the same time within one job                 |
+| `OCR_LANGUAGES`                      | `ind+eng+jpn`                               | OCR languages (Tesseract), joined with `+`                          |
+| `PDF_PAGE_DPI`                       | `150`                                       | Image resolution for PDF to PNG/JPG/TIFF (pdfpages converter)       |
+| `SMART_MODEL`                        | `qwen3.5:9b`                                | Ollama vision model                                                 |
+| `OLLAMA_URL`                         | `http://127.0.0.1:11434`                    | Ollama address                                                      |
+| `SMART_PYTHON` / `SMART_ENGINE`      | MarkItDown venv / `engines/pdf2md-smart.py` | Python and script of the smart engine                               |
+| `HTML2PDF_ENGINE` / `MD2TEX_DIR`     | `engines/html2pdf.py` / `engines/md2tex`    | HTML → PDF printer and md → tex files (the Same as preview engine)  |
+| `YTDLP_PATH`                         | `/opt/yt-dlp/yt-dlp`                        | Location of yt-dlp                                                  |
+| `FFMPEG_ARGS` / `FFMPEG_OUTPUT_ARGS` |                                             | Extra ffmpeg input/output arguments, e.g. `-hwaccel vaapi`          |
+| `PUID` / `PGID` / `UMASK`            | `1000` / `1000` / `002`                     | User that runs the app                                              |
+| `TZ`                                 | `Asia/Jakarta`                              | Time zone                                                           |
+| `PORT`                               | `3000`                                      | Server port                                                         |
+| `BIND_ADDRESS`                       | `0.0.0.0`                                   | Address to listen on; `compose.yaml` uses `127.0.0.1`               |
 
 The `DEBIAN_MIRROR` build argument (in `compose.yaml`, under `build.args`) picks the Debian mirror
 for the build. The default is `deb.debian.org`; this setup uses `kartolo.sby.datautama.net.id`
@@ -323,7 +326,8 @@ bun run test:integration:run
 
 - [C4illin/ConvertX](https://github.com/C4illin/ConvertX): the original project (UI, converter
   registry and most converters).
-- `~/tools/pdf2md`: origin of the OCR and AI vision engines (`engines/pdf2md-smart.py`).
+- [IlkhamAbdillah/pdf2md](https://github.com/IlkhamAbdillah/pdf2md): origin of the OCR and AI vision
+  engines (`engines/pdf2md-smart.py`).
 - Converter tools: [LibreOffice](https://www.libreoffice.org/), [Pandoc](https://pandoc.org/),
   [Calibre](https://calibre-ebook.com/), [FFmpeg](https://ffmpeg.org/),
   [ImageMagick](https://imagemagick.org/), [libvips](https://www.libvips.org/),
@@ -333,7 +337,7 @@ bun run test:integration:run
 - OCR and AI: [OCRmyPDF](https://github.com/ocrmypdf/OCRmyPDF),
   [Tesseract](https://github.com/tesseract-ocr/tesseract),
   [MarkItDown](https://github.com/microsoft/markitdown), [PyMuPDF](https://pymupdf.readthedocs.io/),
-  [Ollama](https://ollama.com/), [Amazon Bedrock](https://aws.amazon.com/bedrock/).
+  [Ollama](https://ollama.com/).
 - Rendering: [Qt WebEngine](https://doc.qt.io/qt-6/qtwebengine-index.html) (HTML → PDF),
   [latexmk](https://ctan.org/pkg/latexmk), [tcolorbox](https://ctan.org/pkg/tcolorbox).
 - Web: [Bun](https://bun.sh/), [Elysia](https://elysiajs.com/),

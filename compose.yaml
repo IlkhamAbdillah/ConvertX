@@ -26,12 +26,9 @@ services:
       # - FFMPEG_ARGS=-hwaccel vaapi
       # OCR (converter "ocr")
       # - OCR_LANGUAGES=ind+eng+jpn
-      # AI vision (converter "smart"): Ollama for Windows/WSL, or bedrock:<model id>
+      # AI vision (converter "smart"): Ollama for Windows/WSL
       - OLLAMA_URL=http://127.0.0.1:11434
       - SMART_MODEL=qwen3.5:9b
-      # - SMART_MODEL=bedrock:apac.amazon.nova-pro-v1:0
-      - BEDROCK_REGION=ap-southeast-1
-      - BEDROCK_API_KEY_FILE=/run/secrets/bedrock-api-key
     volumes:
       - /mnt/c/Users/ilham/OneDrive/Documents/Tools/ConvertX:/out/convert
       - /mnt/c/Users/ilham/Downloads:/out/downloads
@@ -39,5 +36,3 @@ services:
       # (a font installed "for me only" lands in the second folder)
       - /mnt/c/Windows/Fonts:/usr/share/fonts/windows:ro
       - /mnt/c/Users/ilham/AppData/Local/Microsoft/Windows/Fonts:/usr/share/fonts/windows-user:ro
-      # Bedrock API key of pdf2md (only read when SMART_MODEL is bedrock:...)
-      - ${HOME}/.config/pdf2md/bedrock-api-key:/run/secrets/bedrock-api-key:ro

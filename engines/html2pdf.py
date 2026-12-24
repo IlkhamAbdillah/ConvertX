@@ -3,6 +3,8 @@
 
 Used by the "rendered" converter (src/converters/rendered.ts): Markdown is rendered by pandoc to the
 same HTML page the preview shows, then printed here, so the PDF looks like the preview.
+Also prints Word HTML (.doc files saved by Word as a web page, src/converters/wordHtml.ts). A page
+size and margins set in the page's CSS (@page) win over the A4 / 18 mm used here.
 Qt WebEngine and its Python bindings come with calibre's packages in the image.
 
 Usage: html2pdf.py <input.html> <output.pdf>
